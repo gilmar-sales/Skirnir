@@ -42,7 +42,9 @@ namespace SKIRNIR_NAMESPACE
         std::deque<LogRecord>    mQueue;
         std::size_t              mCapacity;
         std::jthread             mWorker;
-        bool                     mStopping = false;
+        bool                     mStopping   = false;
+        std::uint64_t            mFlushSeq   = 0;
+        std::uint64_t            mFlushedSeq = 0;
         std::atomic<std::uint64_t> mDropped {0};
     };
 } // namespace SKIRNIR_NAMESPACE

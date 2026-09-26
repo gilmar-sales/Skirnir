@@ -2,10 +2,8 @@
 #include <iostream>
 
 #include <Skirnir/Configuration.hpp>
-#include <Skirnir/Logging/LogScope.hpp>
 #include <Skirnir/Logging/LoggingExtension.hpp>
 #include <Skirnir/Skirnir.hpp>
-
 
 class IRepository
 {
@@ -20,11 +18,15 @@ class Singleton;
 class Repository : public IRepository
 {
   public:
-    Repository(skr::Arc<skr::Logger<Repository>> logger) : mLogger(logger) {}
+    Repository(const skr::Arc<skr::Logger<Repository>>& logger) :
+        mLogger(logger)
+    {
+    }
     ~Repository() override = default;
 
     void Add() override
     {
+        mLogger->LogTrace("Add");
         mLogger->LogDebug("Adding record to repository");
         mLogger->LogInformation("Add");
     }
@@ -36,7 +38,7 @@ class Repository : public IRepository
 class OtherRepository : public IRepository
 {
   public:
-    OtherRepository(skr::Arc<skr::Logger<OtherRepository>> logger) :
+    OtherRepository(const skr::Arc<skr::Logger<OtherRepository>>& logger) :
         mLogger(logger)
     {
     }
@@ -54,7 +56,7 @@ class OtherRepository : public IRepository
 class Singleton
 {
   public:
-    explicit Singleton() {}
+    explicit Singleton() = default;
 
     ~Singleton() = default;
 

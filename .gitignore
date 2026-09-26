@@ -14,7 +14,6 @@ CMakeUserPresets.json
 cmake-build-*
 build
 .cache
-
 .vscode
 .vs
-.idea
+*.log

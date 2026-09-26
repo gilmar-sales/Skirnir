@@ -2,6 +2,7 @@
 #include "Skirnir/Logging/LogRecord.hpp"
 #include "Skirnir/Logging/LogSinks/FileSink.hpp"
 
+#include <atomic>
 #include <mutex>
 #include <sstream>
 #include <stdexcept>
@@ -95,8 +96,7 @@ namespace SKIRNIR_NAMESPACE
             }
             catch (...)
             {
-                // Stay closed; subsequent Write() calls will be a no-op
-                // until the sink is replaced.
+                mDropped.fetch_add(1, std::memory_order_relaxed);
             }
         }
 

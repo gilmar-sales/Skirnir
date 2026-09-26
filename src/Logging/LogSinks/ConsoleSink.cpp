@@ -10,10 +10,6 @@
 
 namespace SKIRNIR_NAMESPACE
 {
-    ConsoleSink::ConsoleSink(bool useColors) : mUseColors(useColors)
-    {
-    }
-
     void ConsoleSink::Write(const LogRecord& r)
     {
         const std::string prefix =
@@ -36,7 +32,6 @@ namespace SKIRNIR_NAMESPACE
         }
 
         std::lock_guard<std::mutex> lock(mMutex);
-        (void) mUseColors; // color toggle reserved for future fmt branch
 #ifdef SKIRNIR_USE_FMT
         fmt::print("{}{}{}\n", prefix, scopesStr,
                    detail::SanitizeForLog(r.message, true));

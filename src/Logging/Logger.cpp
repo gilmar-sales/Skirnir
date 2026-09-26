@@ -11,6 +11,7 @@
 #include <mutex>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -43,7 +44,9 @@ namespace SKIRNIR_NAMESPACE
         if (level == "None" || level == "none" || level == "NONE")
             return LogLevel::None;
 
-        return LogLevel::Information;
+        throw std::invalid_argument(
+            std::string("Skirnir: unknown log level '") + std::string(level) +
+            "'. Valid values: Debug, Trace, Information, Warning, Error, Fatal, None");
     }
 
     void LoggerOptions::ConfigureFrom(Arc<ConfigurationOptions> config,
@@ -123,6 +126,8 @@ namespace SKIRNIR_NAMESPACE
                 mLogLevels[std::move(key)] = level;
             }
         }
+
+        mConfigVersion.fetch_add(1, std::memory_order_release);
     }
 
     void LoggerOptions::PublishSinks()
@@ -185,19 +190,6 @@ namespace SKIRNIR_NAMESPACE
         if (sink)
         {
             std::lock_guard<std::mutex> lock(mSinksMutex);
-            // Avoid double-wrapping if the user added an AsyncSink
-            // explicitly — @c Dispatch's lazy default does the same.
-            if (dynamic_cast<AsyncSink*>(sink.get()))
-            {
-                if (asyncEnabled)
-                {
-                    // Caller already provided async; respect their choice
-                    // and keep the default install in sync with that.
-                    mSinks.push_back(std::move(sink));
-                    PublishSinks();
-                    return *this;
-                }
-            }
             mSinks.push_back(std::move(sink));
             PublishSinks();
         }

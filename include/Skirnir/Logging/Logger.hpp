@@ -11,6 +11,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -45,7 +46,7 @@ namespace SKIRNIR_NAMESPACE
     {
       public:
 #ifdef NDEBUG
-        LogLevel logLevel = LogLevel::Trace;
+        LogLevel logLevel = LogLevel::Information;
 #else
         LogLevel logLevel = LogLevel::Debug;
 #endif
@@ -79,6 +80,11 @@ namespace SKIRNIR_NAMESPACE
          */
         void ConfigureFrom(Arc<ConfigurationOptions> config,
                            std::string_view path = "logging.logLevel.default");
+
+        std::uint64_t ConfigVersion() const noexcept
+        {
+            return mConfigVersion.load(std::memory_order_acquire);
+        }
 
         template <typename T>
         LogLevel GetLogLevelFor()
@@ -160,6 +166,7 @@ namespace SKIRNIR_NAMESPACE
       private:
         void PublishSinks();
 
+        std::atomic<std::uint64_t>      mConfigVersion {0};
         std::map<std::string, LogLevel> mLogLevels;
         mutable std::shared_mutex       mLogLevelsMutex;
         mutable std::mutex              mSinksMutex;
@@ -185,7 +192,10 @@ namespace SKIRNIR_NAMESPACE
         Logger(Arc<LoggerOptions> loggerOptions) :
             mLoggerOptions(std::move(loggerOptions))
         {
-            mLogLevel = mLoggerOptions->GetLogLevelFor<T>();
+            const std::uint64_t v = mLoggerOptions->ConfigVersion();
+            mLogLevel.store(mLoggerOptions->GetLogLevelFor<T>(),
+                            std::memory_order_relaxed);
+            mConfigVersion.store(v, std::memory_order_relaxed);
         }
 
         template <typename... TArgs>
@@ -245,13 +255,26 @@ namespace SKIRNIR_NAMESPACE
         }
 
       private:
+        LogLevel CurrentLogLevel() const
+        {
+            const std::uint64_t v = mLoggerOptions->ConfigVersion();
+            if (v != mConfigVersion.load(std::memory_order_relaxed))
+            {
+                const LogLevel fresh = mLoggerOptions->GetLogLevelFor<T>();
+                mLogLevel.store(fresh, std::memory_order_relaxed);
+                mConfigVersion.store(v, std::memory_order_relaxed);
+                return fresh;
+            }
+            return mLogLevel.load(std::memory_order_relaxed);
+        }
+
         template <typename... TArgs>
         inline void DispatchImpl(LogLevel             lvl,
                                  std::source_location loc,
                                  detail::FormatString<TArgs...> fmt,
                                  TArgs&&... args)
         {
-            if (mLogLevel > lvl)
+            if (CurrentLogLevel() > lvl)
                 return;
 
             std::string message =
@@ -272,8 +295,9 @@ namespace SKIRNIR_NAMESPACE
             }
         }
 
-        LogLevel           mLogLevel;
-        Arc<LoggerOptions> mLoggerOptions;
+        mutable std::atomic<LogLevel>    mLogLevel;
+        mutable std::atomic<std::uint64_t> mConfigVersion {0};
+        Arc<LoggerOptions>               mLoggerOptions;
     };
 
 } // namespace SKIRNIR_NAMESPACE

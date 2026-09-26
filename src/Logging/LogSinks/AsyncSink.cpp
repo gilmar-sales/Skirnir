@@ -54,9 +54,11 @@ namespace SKIRNIR_NAMESPACE
     void AsyncSink::Flush()
     {
         std::unique_lock<std::mutex> lock(mMutex);
-        mCv.wait(lock, [this] { return mQueue.empty(); });
-        if (mInner)
-            mInner->Flush();
+        const std::uint64_t target = ++mFlushSeq;
+        lock.unlock();
+        mCv.notify_one();
+        lock.lock();
+        mCv.wait(lock, [this, target] { return mFlushedSeq >= target; });
     }
 
     std::uint64_t AsyncSink::DroppedCount() const noexcept
@@ -68,31 +70,46 @@ namespace SKIRNIR_NAMESPACE
     {
         while (true)
         {
-            LogRecord record;
+            std::unique_lock<std::mutex> lock(mMutex);
+            mCv.wait(lock, [this, &st] {
+                return mStopping || !mQueue.empty() ||
+                       mFlushSeq > mFlushedSeq;
+            });
+
+            if (!mQueue.empty())
             {
-                std::unique_lock<std::mutex> lock(mMutex);
-                mCv.wait(lock,
-                         [this, &st] { return mStopping || !mQueue.empty(); });
-                if (mStopping && mQueue.empty())
-                    return;
-                if (mQueue.empty())
-                {
-                    if (st.stop_requested())
-                        return;
-                    continue;
-                }
-                record = std::move(mQueue.front());
+                LogRecord record = std::move(mQueue.front());
                 mQueue.pop_front();
+                lock.unlock();
+                mCv.notify_all();
+                try
+                {
+                    mInner->Write(record);
+                }
+                catch (...)
+                {
+                    // Sinks must not throw; swallow defensively.
+                }
             }
-            // Notify Flush() waiters that the queue shrank.
-            mCv.notify_all();
-            try
+            else if (mFlushSeq > mFlushedSeq)
             {
-                mInner->Write(record);
+                const std::uint64_t target = mFlushSeq;
+                lock.unlock();
+                try
+                {
+                    mInner->Flush();
+                }
+                catch (...)
+                {
+                }
+                lock.lock();
+                mFlushedSeq = target;
+                lock.unlock();
+                mCv.notify_all();
             }
-            catch (...)
+            else if (mStopping)
             {
-                // Sinks must not throw; swallow defensively.
+                return;
             }
         }
     }

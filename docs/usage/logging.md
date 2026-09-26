@@ -39,7 +39,7 @@ class Repository : public IRepository
 [Information] 2025-03-12 21:55:19.650921540 'Repository': Add
 ```
 
-The default sink is a `ConsoleSink` that writes to `std::cout`.
+The default sink is an `AsyncSink` wrapping a `ConsoleSink` (when `asyncEnabled` is `true`, which is the default). Set `loggerOptions->asyncEnabled = false` before the first log call to use a synchronous `ConsoleSink` instead.
 
 ---
 

@@ -7,17 +7,16 @@
 namespace SKIRNIR_NAMESPACE
 {
     /**
-     * @brief Writes records to standard output, optionally with ANSI color.
+     * @brief Writes records to standard output.
      */
     class ConsoleSink final : public ILogSink
     {
       public:
-        explicit ConsoleSink(bool useColors = true);
+        ConsoleSink() = default;
 
         void Write(const LogRecord& record) override;
 
       private:
-        bool              mUseColors;
-        std::mutex        mMutex;
+        std::mutex mMutex;
     };
 } // namespace SKIRNIR_NAMESPACE

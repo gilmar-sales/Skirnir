@@ -1,6 +1,8 @@
 #pragma once
 
+#include <atomic>
 #include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <filesystem>
 #include <mutex>
@@ -68,17 +70,23 @@ namespace SKIRNIR_NAMESPACE
             return mPath;
         }
 
+        std::uint64_t DroppedCount() const noexcept
+        {
+            return mDropped.load(std::memory_order_relaxed);
+        }
+
       private:
         FileSink(const FileSink&)            = delete;
         FileSink& operator=(const FileSink&) = delete;
 
         void OpenLocked();
 
-        std::filesystem::path mPath;
-        FileSinkOptions       mOptions;
-        std::FILE*            mFile        = nullptr;
-        std::size_t           mCurrentSize = 0;
-        std::mutex            mMutex;
-        bool                  mAutoFlush;
+        std::filesystem::path      mPath;
+        FileSinkOptions            mOptions;
+        std::FILE*                 mFile        = nullptr;
+        std::size_t                mCurrentSize = 0;
+        std::mutex                 mMutex;
+        bool                       mAutoFlush;
+        std::atomic<std::uint64_t> mDropped {0};
     };
 } // namespace SKIRNIR_NAMESPACE
