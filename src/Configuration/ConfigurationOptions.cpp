@@ -2,6 +2,7 @@
 
 #include <iomanip>
 #include <limits>
+#include <locale>
 #include <memory>
 #include <sstream>
 #include <stdexcept>
@@ -33,6 +34,13 @@ namespace SKIRNIR_NAMESPACE
     std::optional<simdjson::dom::element> ConfigurationOptions::Navigate(
         std::string_view key) const
     {
+        return Navigate(key, JsonSerializerOptions {});
+    }
+
+    std::optional<simdjson::dom::element> ConfigurationOptions::Navigate(
+        std::string_view           key,
+        const JsonSerializerOptions& options) const
+    {
         auto parts = SplitKey(key);
         if (parts.empty())
             return mElement;
@@ -43,16 +51,44 @@ namespace SKIRNIR_NAMESPACE
             if (!cursor.is_object())
                 return std::nullopt;
             auto obj = cursor.get_object();
+            // Fast path preserves legacy exact behavior.
+            if (options.namingPolicy == JsonNamingPolicy::None &&
+                !options.propertyNameCaseInsensitive)
+            {
+                bool found = false;
+                for (auto kv : obj)
+                {
+                    if (kv.key == segment)
+                    {
+                        cursor = kv.value;
+                        found  = true;
+                        break;
+                    }
+                }
+                if (!found)
+                    return std::nullopt;
+                continue;
+            }
+            // Configurable path: naming policy + case-insensitive.
+            const std::string policyKey =
+                ApplyNamingPolicy(options.namingPolicy, segment);
+            bool found = false;
             for (auto kv : obj)
             {
-                if (kv.key == segment)
+                const std::string_view stored = kv.key;
+                if (JsonKeyEquals(stored, policyKey,
+                                  options.propertyNameCaseInsensitive) ||
+                    (policyKey != segment &&
+                     JsonKeyEquals(stored, segment,
+                                   options.propertyNameCaseInsensitive)))
                 {
                     cursor = kv.value;
-                    goto next;
+                    found  = true;
+                    break;
                 }
             }
-            return std::nullopt;
-        next:;
+            if (!found)
+                return std::nullopt;
         }
         return cursor;
     }
@@ -229,6 +265,7 @@ namespace SKIRNIR_NAMESPACE
                     if (std::isnan(d) || std::isinf(d))
                         return {};
                     std::ostringstream oss;
+                    oss.imbue(std::locale::classic());
                     oss << std::setprecision(17) << d;
                     return oss.str();
                 }

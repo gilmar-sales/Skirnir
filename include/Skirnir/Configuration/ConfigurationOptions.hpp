@@ -8,6 +8,7 @@
 
 #include "Skirnir/Common/Arc.hpp"
 #include "Skirnir/Configuration/JsonObjectReader.hpp"
+#include "Skirnir/Json/JsonSerializerOptions.hpp"
 
 namespace SKIRNIR_NAMESPACE
 {
@@ -62,10 +63,16 @@ namespace SKIRNIR_NAMESPACE
         /**
          * @brief Strongly-typed binding of a JSON sub-object into T.
          *
-         * T must be default-constructible
+         * T must be default-constructible. Binding honors
+         * JsonSerializerOptions: namingPolicy renames members,
+         * propertyNameCaseInsensitive allows case-mismatched payloads,
+         * and options.converters / JsonConverter<T> specializations
+         * override conversion per type (mirroring .NET).
          */
         template <typename T>
-        Arc<T> Bind(std::string_view section = "") const
+        Arc<T> Bind(
+            std::string_view           section = "",
+            const JsonSerializerOptions& options = JsonSerializerOptions {}) const
         {
             auto                result = MakeArc<T>();
             ConfigurationObject obj;
@@ -79,14 +86,14 @@ namespace SKIRNIR_NAMESPACE
             }
             else
             {
-                auto sub = Navigate(section);
+                auto sub = Navigate(section, options);
                 if (!sub || !sub->is_object())
                     return result;
                 if (sub->get_object().get(obj) != simdjson::SUCCESS)
                     return result;
             }
 
-            JsonObjectReader reader(obj);
+            JsonObjectReader reader(obj, options);
 
             template for (constexpr auto member : std::define_static_array(
                               std::meta::nonstatic_data_members_of(
@@ -96,7 +103,7 @@ namespace SKIRNIR_NAMESPACE
                 constexpr auto name = std::meta::identifier_of(member);
                 if constexpr (name.size() > 0)
                 {
-                    reader.TryGet(name, result->[:member:]);
+                    reader.TryGet(name, result->[:member:], options);
                 }
             }
 
@@ -144,6 +151,10 @@ namespace SKIRNIR_NAMESPACE
 
         std::optional<simdjson::dom::element> Navigate(
             std::string_view key) const;
+
+        std::optional<simdjson::dom::element> Navigate(
+            std::string_view           key,
+            const JsonSerializerOptions& options) const;
 
         static std::vector<std::string_view> SplitKey(std::string_view key);
 

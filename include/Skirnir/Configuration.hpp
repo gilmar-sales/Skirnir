@@ -9,3 +9,8 @@
 #include "Configuration/JsonObjectReader.hpp"
 #include "Configuration/ConfigurationOptions.hpp"
 #include "Configuration/ConfigurationBuilder.hpp"
+#include "Json/JsonValue.hpp"
+#include "Json/JsonNamingPolicy.hpp"
+#include "Json/JsonSerializerOptions.hpp"
+#include "Json/JsonConverter.hpp"
+#include "Json/JsonSerializer.hpp"

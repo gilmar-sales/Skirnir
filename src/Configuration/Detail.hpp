@@ -2,7 +2,10 @@
 
 #include "Skirnir/Common/Arc.hpp"
 #include "Skirnir/Configuration.hpp"
+#include "Skirnir/Json/JsonSerializer.hpp"
+#include "Skirnir/Json/JsonSerializerOptions.hpp"
 
+#include <charconv>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
@@ -37,9 +40,8 @@ namespace SKIRNIR_NAMESPACE::detail
 
     struct JsonValue
     {
-        std::variant<std::monostate, bool, int64_t, double, std::string,
-                     Arc<JsonObject>,
-                     Arc<JsonArray>>
+        std::variant<std::monostate, bool, int64_t, uint64_t, double,
+                     std::string, Arc<JsonObject>, Arc<JsonArray>>
             data;
 
         static JsonValue Null() { return JsonValue { std::monostate {} }; }
@@ -47,6 +49,8 @@ namespace SKIRNIR_NAMESPACE::detail
         static JsonValue FromBool(bool b) { return JsonValue { b }; }
 
         static JsonValue FromInt(int64_t i) { return JsonValue { i }; }
+
+        static JsonValue FromUInt(uint64_t u) { return JsonValue { u }; }
 
         static JsonValue FromDouble(double d) { return JsonValue { d }; }
 
@@ -120,8 +124,9 @@ namespace SKIRNIR_NAMESPACE::detail
                 uint64_t v;
                 if (el.get_uint64().get(v) != simdjson::SUCCESS)
                     return MakeNull();
-                return skr::MakeArc<JsonValue>(
-                    JsonValue::FromInt(static_cast<int64_t>(v)));
+                // Preserve full uint64 range instead of truncating to
+                // int64 (previously lossy for values > INT64_MAX).
+                return skr::MakeArc<JsonValue>(JsonValue::FromUInt(v));
             }
             case simdjson::dom::element_type::DOUBLE: {
                 double v;
@@ -289,16 +294,44 @@ namespace SKIRNIR_NAMESPACE::detail
                     else if constexpr (std::is_same_v<A, bool>)
                         out += arg ? "true" : "false";
                     else if constexpr (std::is_same_v<A, int64_t>)
-                        out += std::to_string(arg);
+                    {
+                        char buf[24] {};
+                        auto res =
+                            std::to_chars(buf, buf + sizeof(buf), arg);
+                        if (res.ec == std::errc {})
+                            out.append(buf, res.ptr);
+                        else
+                            out += std::to_string(arg);
+                    }
+                    else if constexpr (std::is_same_v<A, uint64_t>)
+                    {
+                        char buf[24] {};
+                        auto res =
+                            std::to_chars(buf, buf + sizeof(buf), arg);
+                        if (res.ec == std::errc {})
+                            out.append(buf, res.ptr);
+                        else
+                            out += std::to_string(arg);
+                    }
                     else if constexpr (std::is_same_v<A, double>)
                     {
                         if (std::isnan(arg) || std::isinf(arg))
                             out += "null";
                         else
                         {
-                            std::ostringstream oss;
-                            oss << std::setprecision(17) << arg;
-                            out += oss.str();
+                            // Locale-independent shortest round-trip.
+                            char buf[32] {};
+                            auto res =
+                                std::to_chars(buf, buf + sizeof(buf), arg);
+                            if (res.ec == std::errc {})
+                                out.append(buf, res.ptr);
+                            else
+                            {
+                                std::ostringstream oss;
+                                oss.imbue(std::locale::classic());
+                                oss << std::setprecision(17) << arg;
+                                out += oss.str();
+                            }
                         }
                     }
                     else if constexpr (std::is_same_v<A, std::string>)
@@ -357,9 +390,18 @@ namespace SKIRNIR_NAMESPACE::detail
                             out += "null";
                         else
                         {
-                            std::ostringstream oss;
-                            oss << std::setprecision(17) << d;
-                            out += oss.str();
+                            char buf[32] {};
+                            auto res =
+                                std::to_chars(buf, buf + sizeof(buf), d);
+                            if (res.ec == std::errc {})
+                                out.append(buf, res.ptr);
+                            else
+                            {
+                                std::ostringstream oss;
+                                oss.imbue(std::locale::classic());
+                                oss << std::setprecision(17) << d;
+                                out += oss.str();
+                            }
                         }
                     }
                     else
@@ -513,8 +555,55 @@ namespace SKIRNIR_NAMESPACE::detail
     // integers and doubles become numbers, everything else stays a
     // string. Shared by @c InMemorySource and @c
     // EnvironmentVariablesSource.
+    //
+    // Coercion is locale-independent (std::from_chars, never strtod /
+    // stoll) and configurable via JsonSerializerOptions::coerceFlat*
+    // so callers can keep raw strings when needed (.NET-style
+    // NumberHandling configurability).
+    inline bool ParseFlatInt(std::string_view s, int64_t& out)
+    {
+        if (s.empty())
+            return false;
+        auto res = std::from_chars(s.data(), s.data() + s.size(), out);
+        return res.ec == std::errc {} && res.ptr == s.data() + s.size();
+    }
+
+    inline bool ParseFlatDouble(std::string_view s, double& out)
+    {
+        if (s.empty())
+            return false;
+        auto res = std::from_chars(s.data(), s.data() + s.size(), out);
+        if (res.ec == std::errc {} && res.ptr == s.data() + s.size())
+            return true;
+        // Preserve legacy NaN/Inf coercion (tests pin NaN/inf -> null):
+        // from_chars support for these spellings is implementation
+        // defined, so handle the common casings explicitly.
+        std::string lower(s);
+        for (auto& c : lower)
+            c = static_cast<char>(
+                std::tolower(static_cast<unsigned char>(c)));
+        if (lower == "nan")
+        {
+            out = std::numeric_limits<double>::quiet_NaN();
+            return true;
+        }
+        if (lower == "inf" || lower == "+inf" || lower == "infinity" ||
+            lower == "+infinity")
+        {
+            out = std::numeric_limits<double>::infinity();
+            return true;
+        }
+        if (lower == "-inf" || lower == "-infinity")
+        {
+            out = -std::numeric_limits<double>::infinity();
+            return true;
+        }
+        return false;
+    }
+
     inline Arc<JsonValue> BuildJsonTreeFromFlat(
-        const std::map<std::string, std::string>& flat)
+        const std::map<std::string, std::string>& flat,
+        const JsonSerializerOptions&              options = {})
     {
         auto makeVal = [](JsonValue v) -> Arc<JsonValue> {
             return skr::MakeArc<JsonValue>(std::move(v));
@@ -531,45 +620,24 @@ namespace SKIRNIR_NAMESPACE::detail
                 {
                     std::string leaf(key);
                     auto&       map = cursor->AsObject();
-                    if (v == "true")
-                        map[leaf] = makeVal(
-                            JsonValue::FromBool(true));
-                    else if (v == "false")
-                        map[leaf] = makeVal(
-                            JsonValue::FromBool(false));
+                    if (options.coerceFlatBooleans && v == "true")
+                        map[leaf] = makeVal(JsonValue::FromBool(true));
+                    else if (options.coerceFlatBooleans && v == "false")
+                        map[leaf] = makeVal(JsonValue::FromBool(false));
+                    else if (options.coerceFlatNumbers)
+                    {
+                        int64_t i = 0;
+                        double  d = 0.0;
+                        if (ParseFlatInt(v, i))
+                            map[leaf] = makeVal(JsonValue::FromInt(i));
+                        else if (ParseFlatDouble(v, d))
+                            map[leaf] = makeVal(JsonValue::FromDouble(d));
+                        else
+                            map[leaf] = makeVal(JsonValue::FromString(v));
+                    }
                     else
                     {
-                        try
-                        {
-                            size_t  pos = 0;
-                            int64_t i   = std::stoll(v, &pos);
-                            if (pos == v.size())
-                            {
-                                map[leaf] = makeVal(
-                                    JsonValue::FromInt(i));
-                                break;
-                            }
-                        }
-                        catch (...)
-                        {
-                        }
-                        try
-                        {
-                            const char* begin = v.c_str();
-                            char*       end   = nullptr;
-                            double      d     = ::strtod(begin, &end);
-                            if (end != begin && end == begin + v.size())
-                            {
-                                map[leaf] = makeVal(
-                                    JsonValue::FromDouble(d));
-                                break;
-                            }
-                        }
-                        catch (...)
-                        {
-                        }
-                        map[leaf] = makeVal(
-                            JsonValue::FromString(v));
+                        map[leaf] = makeVal(JsonValue::FromString(v));
                     }
                     break;
                 }

@@ -109,6 +109,54 @@ type-mismatched values leave the destination untouched.
 
 A complete example lives in `examples/options_binding/`.
 
+### Customizing binding with JsonSerializerOptions (.NET-style)
+
+`Bind<T>(section, options)` accepts a `skr::JsonSerializerOptions`
+mirroring `System.Text.Json.JsonSerializerOptions`:
+
+```cpp
+skr::JsonSerializerOptions options;
+options.namingPolicy = skr::JsonNamingPolicy::CamelCase;
+options.propertyNameCaseInsensitive = true;
+options.numberHandling = skr::JsonNumberHandling::AllowNumbersFromStrings;
+options.writeIndented = true; // for Serialize output
+
+auto db = config->Bind<DatabaseOptions>("database", options);
+```
+
+| Option | Effect |
+| ------ | ------ |
+| `namingPolicy` (`None/CamelCase/SnakeCaseLower/KebabCaseLower`) | Map `hostName` <-> `host_name`, etc. Original names still bind for back-compat. |
+| `propertyNameCaseInsensitive` | `"HOST"` binds to `host`. Default `false` (legacy exact match). |
+| `numberHandling` (`Strict` / `AllowNumbersFromStrings`) | Quoted `"9090"` binds to numeric fields only when allowed. |
+| `converters` + `skr::JsonConverter<T>` | Override (de)serialization per type (see below). |
+| `writeIndented` | Pretty-print from `JsonSerializer::Serialize`. `JsonSink` forces compact NDJSON. |
+
+Extend with a compile-time converter (like `[JsonConverter]`):
+
+```cpp
+template <>
+struct skr::JsonConverter<MyType> {
+    static bool TryRead(const skr::JsonValue&, MyType&,
+                        const skr::JsonSerializerOptions&, std::string* err);
+    static void Write(const MyType&, skr::JsonValue&,
+                      const skr::JsonSerializerOptions&);
+};
+```
+
+Or register a runtime converter:
+
+```cpp
+class MyConverter : public skr::JsonConverterBase<MyType> { ... };
+options.AddConverter(skr::MakeArc<MyConverter>());
+```
+
+Raw JSON goes through `skr::JsonSerializer` (`Parse` / `Serialize` /
+`SerializeValue<T>` / `Deserialize<T>`) over an owned `skr::JsonValue`
+DOM with no parser-lifetime constraints. Swap the parser by
+implementing `skr::IJsonBackend::Parse` and passing it to
+`JsonSerializer::Parse` or `SetDefaultBackend`.
+
 ## Iteration
 
 `ForEachMember(section, fn)` invokes `fn(std::string_view key,
