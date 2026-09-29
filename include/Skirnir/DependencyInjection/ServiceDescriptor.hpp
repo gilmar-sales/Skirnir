@@ -53,6 +53,7 @@ namespace SKIRNIR_NAMESPACE
         LifeTime                   lifetime = LifeTime::Transient;
         std::string                key;
         std::vector<ServiceId>     ctorDeps;
+        bool                       openGeneric = false;
     };
 
     using ServiceDefinitionMap = std::multimap<ServiceId, ServiceDefinition>;

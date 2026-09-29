@@ -1,5 +1,6 @@
 #pragma once
 
+#include <string>
 #include <string_view>
 
 #include "Skirnir/Common/Namespace.hpp"
@@ -24,4 +25,27 @@ namespace SKIRNIR_NAMESPACE
         static const ServiceId id = RegisterTypeName(refl::type_name<T>());
         return id;
     }
-} // namespace SKIRNIR_NAMESPACE
+
+    /**
+     * @brief Id of an open generic registration (`Logger`, not `Logger<T>`).
+     *
+     * @c GetOpenGenericId<Logger> and @c GetOpenGenericIdOf<Logger<Foo>>
+     * yield the same id, which is how a closed type finds the open
+     * registration it was born from.
+     */
+    template <template <typename...> class TOpen>
+    auto GetOpenGenericId() -> ServiceId
+    {
+        static const ServiceId id = RegisterTypeName(
+            std::string("open:").append(refl::template_name<TOpen>()));
+        return id;
+    }
+
+    template <typename TClosed>
+    auto GetOpenGenericIdOf() -> ServiceId
+    {
+        static const ServiceId id = RegisterTypeName(
+            std::string("open:").append(refl::template_name_of<TClosed>()));
+        return id;
+    }
+}// namespace SKIRNIR_NAMESPACE

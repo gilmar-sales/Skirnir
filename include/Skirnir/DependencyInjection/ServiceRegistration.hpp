@@ -102,32 +102,6 @@ namespace SKIRNIR_NAMESPACE::service_registration
                                 const LifeTime        lifeTime,
                                 std::string           key = {});
 
-    template <typename TService>
-    void AddTransient(ServiceDefinitionMap& map)
-    {
-        if constexpr (std::tuple_size_v<
-                          refl::first_ctor_params_tuple<TService>> > 0)
-        {
-            AddServiceWithConstructorArgs<TService, TService>(
-                map, LifeTime::Transient);
-        }
-        else
-        {
-            AddService<TService, TService>(map, LifeTime::Transient);
-        }
-    }
-
-    template <typename TContract, typename TService>
-    void EnsureLoggers(ServiceDefinitionMap& map)
-    {
-        if constexpr (!std::is_base_of_v<ILogger, TContract>)
-            AddTransient<Logger<TContract>>(map);
-
-        if constexpr (!std::is_base_of_v<ILogger, TService> &&
-                      !std::is_same_v<TContract, TService>)
-            AddTransient<Logger<TService>>(map);
-    }
-
     template <typename TContract, typename TService>
     void AddService(ServiceDefinitionMap& map, const LifeTime lifeTime,
                     std::string key)
@@ -139,8 +113,6 @@ namespace SKIRNIR_NAMESPACE::service_registration
                            },
                        .lifetime = lifeTime,
                        .key      = std::move(key) } });
-
-        EnsureLoggers<TContract, TService>(map);
     }
 
     template <typename TContract, typename TService>
@@ -158,8 +130,6 @@ namespace SKIRNIR_NAMESPACE::service_registration
                        .lifetime = lifeTime,
                        .key      = std::move(key),
                        .ctorDeps = std::move(ctorDeps) } });
-
-        EnsureLoggers<TContract, TService>(map);
     }
 
     template <typename TContract, typename TService>
@@ -182,8 +152,6 @@ namespace SKIRNIR_NAMESPACE::service_registration
                     },
                 .lifetime = lifeTime,
                 .key      = std::move(key) } });
-
-        EnsureLoggers<TContract, TService>(map);
     }
 
     template <typename TContract, typename TService>
@@ -206,7 +174,88 @@ namespace SKIRNIR_NAMESPACE::service_registration
                     },
                 .lifetime = lifeTime,
                 .key      = std::move(key) } });
+    }
+    // ----- Open generics ------------------------------------------------
 
-        EnsureLoggers<TContract, TService>(map);
+    /**
+     * @brief Registers a class template (e.g. `Logger`) as an open generic.
+     *
+     * Nothing is instantiated here. The first time `TOpen<Args...>` is
+     * requested, @ref CloseOpenGeneric turns it into a regular definition.
+     */
+    template <template <typename...> class TOpen>
+    void AddOpenGeneric(ServiceDefinitionMap& map, const LifeTime lifeTime,
+                        std::string key = {})
+    {
+        map.insert({ GetOpenGenericId<TOpen>(),
+                     { .lifetime    = lifeTime,
+                       .key         = std::move(key),
+                       .openGeneric = true } });
+    }
+
+    /// Types an open generic registration can be closed into.
+    template <typename T>
+    concept ClosableOpenGeneric =
+        refl::is_template_specialization_v<T> && std::is_class_v<T> &&
+        !std::is_abstract_v<T>;
+
+    /**
+     * @brief Instantiates the definitions of `TService` from the open
+     *        generic registration of its template, if there is one.
+     *
+     * @return @c true when at least one definition was added.
+     */
+    template <typename TService>
+    bool CloseOpenGeneric(ServiceDefinitionMap& map)
+    {
+        if constexpr (ClosableOpenGeneric<TService>)
+        {
+            const auto range = map.equal_range(GetOpenGenericIdOf<TService>());
+            if (range.first == range.second)
+                return false;
+
+            std::vector<std::pair<LifeTime, std::string>> open;
+            for (auto it = range.first; it != range.second; ++it)
+                open.emplace_back(it->second.lifetime, it->second.key);
+
+            for (auto& [lifeTime, key] : open)
+            {
+                if constexpr (std::tuple_size_v<
+                                  refl::first_ctor_params_tuple<TService>> > 0)
+                    AddServiceWithConstructorArgs<TService, TService>(
+                        map, lifeTime, std::move(key));
+                else
+                    AddService<TService, TService>(map, lifeTime,
+                                                   std::move(key));
+            }
+            return true;
+        }
+        else
+        {
+            return false;
+        }
+    }
+
+    /// Closes `TService` on demand; no-op when it is already registered.
+    template <typename TService>
+    void EnsureClosed(ServiceDefinitionMap& map)
+    {
+        if constexpr (ClosableOpenGeneric<TService>)
+        {
+            if (!map.contains(GetServiceId<TService>()))
+                CloseOpenGeneric<TService>(map);
+        }
+    }
+
+    /// True if `TService` is registered, directly or via an open generic.
+    template <typename TService>
+    bool IsRegistered(const ServiceDefinitionMap& map)
+    {
+        if (map.contains(GetServiceId<TService>()))
+            return true;
+        if constexpr (ClosableOpenGeneric<TService>)
+            return map.contains(GetOpenGenericIdOf<TService>());
+        else
+            return false;
     }
 } // namespace SKIRNIR_NAMESPACE::service_registration

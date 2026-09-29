@@ -27,8 +27,7 @@ namespace SKIRNIR_NAMESPACE
         ServiceCollection() :
             mServiceDefinitionMap(MakeArc<ServiceDefinitionMap>())
         {
-            AddTransient<Logger<ServiceCollection>>();
-            AddTransient<Logger<ServiceProvider>>();
+            AddTransient<Logger>();
             mLogger =
                 MakeArc<Logger<ServiceCollection>>(MakeArc<LoggerOptions>());
         };
@@ -210,6 +209,49 @@ namespace SKIRNIR_NAMESPACE
             return *this;
         }
 
+        // ----- Open generics -------------------------------------------
+
+        /**
+         * @brief Registers a class template as an open generic (the C++
+         *        counterpart of .NET's `typeof(Logger<>)`).
+         *
+         * Any `TOpen<Args...>` can then be resolved or injected; each closed
+         * type is built from its own constructor (via reflection) on first
+         * use and has the lifetime chosen here.
+         *
+         * @code
+         * services.AddTransient<Logger>();       // Logger<Foo>, Logger<Bar>...
+         * services.AddSingleton<Repository>();   // Repository<User>...
+         * @endcode
+         *
+         * An explicit registration of a closed type (`AddX<Logger<Foo>>()`)
+         * takes precedence over the open generic. Only class templates with
+         * type parameters are supported.
+         */
+        template <template <typename...> class TOpen>
+        ServiceCollection& AddSingleton()
+        {
+            service_registration::AddOpenGeneric<TOpen>(
+                *mServiceDefinitionMap, LifeTime::Singleton);
+            return *this;
+        }
+
+        template <template <typename...> class TOpen>
+        ServiceCollection& AddTransient()
+        {
+            service_registration::AddOpenGeneric<TOpen>(
+                *mServiceDefinitionMap, LifeTime::Transient);
+            return *this;
+        }
+
+        template <template <typename...> class TOpen>
+        ServiceCollection& AddScoped()
+        {
+            service_registration::AddOpenGeneric<TOpen>(
+                *mServiceDefinitionMap, LifeTime::Scoped);
+            return *this;
+        }
+
         /**
          * @brief Registers a scoped service with a custom factory.
          *
@@ -376,7 +418,8 @@ namespace SKIRNIR_NAMESPACE
         template <typename TService>
         [[nodiscard]] bool Contains() const
         {
-            return mServiceDefinitionMap->contains(GetServiceId<TService>());
+            return service_registration::IsRegistered<TService>(
+                *mServiceDefinitionMap);
         }
 
         /**

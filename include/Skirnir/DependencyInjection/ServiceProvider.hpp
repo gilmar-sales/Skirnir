@@ -115,7 +115,8 @@ namespace SKIRNIR_NAMESPACE
         std::optional<Arc<TService>> TryGetKeyedService(std::string_view key)
         {
             std::set<ServiceDescription> serviceIds;
-            auto                         range =
+            service_registration::EnsureClosed<TService>(*mServiceDefinitionMap);
+            auto range =
                 mServiceDefinitionMap->equal_range(GetServiceId<TService>());
 
             for (auto it = range.first; it != range.second; ++it)
@@ -143,6 +144,7 @@ namespace SKIRNIR_NAMESPACE
         {
             std::vector<Arc<TService>> results;
             auto serviceIds = std::set<ServiceDescription>();
+            service_registration::EnsureClosed<TService>(*mServiceDefinitionMap);
             auto range =
                 mServiceDefinitionMap->equal_range(GetServiceId<TService>());
 
@@ -165,7 +167,8 @@ namespace SKIRNIR_NAMESPACE
         template <typename TService>
         [[nodiscard]] bool Contains() const
         {
-            return mServiceDefinitionMap->contains(GetServiceId<TService>());
+            return service_registration::IsRegistered<TService>(
+                *mServiceDefinitionMap);
         }
 
         // ----- Late registration (post-build) --------------------------
@@ -376,6 +379,34 @@ namespace SKIRNIR_NAMESPACE
         }
 
         /**
+         * @brief Late-registers a class template as an open generic.
+         * See @ref ServiceCollection::AddSingleton.
+         */
+        template <template <typename...> class TOpen>
+        ServiceProvider& AddSingleton()
+        {
+            service_registration::AddOpenGeneric<TOpen>(
+                *mServiceDefinitionMap, LifeTime::Singleton);
+            return *this;
+        }
+
+        template <template <typename...> class TOpen>
+        ServiceProvider& AddTransient()
+        {
+            service_registration::AddOpenGeneric<TOpen>(
+                *mServiceDefinitionMap, LifeTime::Transient);
+            return *this;
+        }
+
+        template <template <typename...> class TOpen>
+        ServiceProvider& AddScoped()
+        {
+            service_registration::AddOpenGeneric<TOpen>(
+                *mServiceDefinitionMap, LifeTime::Scoped);
+            return *this;
+        }
+
+        /**
          * @brief Removes every registration of @c TService and evicts that
          *        type from singleton, keyed-singleton, and live scoped caches.
          *
@@ -465,6 +496,7 @@ namespace SKIRNIR_NAMESPACE
             servicesDescriptions.insert(serviceDescription);
 
             // Resolve the first registration (for single GetService).
+            service_registration::EnsureClosed<TService>(*mServiceDefinitionMap);
             auto range =
                 mServiceDefinitionMap->equal_range(GetServiceId<TService>());
             if (range.first == range.second)
@@ -490,6 +522,7 @@ namespace SKIRNIR_NAMESPACE
             if constexpr (std::is_same_v<TService, ServiceProvider>)
                 return shared_from_this();
 
+            service_registration::EnsureClosed<TService>(*mServiceDefinitionMap);
             auto range =
                 mServiceDefinitionMap->equal_range(GetServiceId<TService>());
             if (range.first == range.second)

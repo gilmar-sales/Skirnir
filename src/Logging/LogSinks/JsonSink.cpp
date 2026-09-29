@@ -1,13 +1,11 @@
-#include "Detail.hpp"
-#include "Skirnir/Logging/LogRecord.hpp"
 #include "Skirnir/Logging/LogSinks/JsonSink.hpp"
 
-#define SIMDJSON_STATIC_REFLECTION 1
+#include "Detail.hpp"
+#include "Skirnir/Logging/LogRecord.hpp"
+
 #include <simdjson.h>
 
-#include <cstring>
 #include <mutex>
-#include <stdexcept>
 #include <utility>
 
 namespace SKIRNIR_NAMESPACE
@@ -16,17 +14,15 @@ namespace SKIRNIR_NAMESPACE
     {
     }
 
-    JsonSink::JsonSink(std::filesystem::path path) :
-        mPath(std::move(path))
+    JsonSink::JsonSink(std::filesystem::path path) : mPath(std::move(path))
     {
-        auto opened = detail::OpenSecureLogFile(mPath);
+        auto opened  = detail::OpenSecureLogFile(mPath);
         mFile        = opened.file;
         mCurrentSize = opened.currentSize;
     }
 
     JsonSink::JsonSink(std::filesystem::path path, FileSinkOptions options) :
-        mPath(std::move(path)),
-        mOptions([&] {
+        mPath(std::move(path)), mOptions([&] {
             FileSinkOptions o = options;
             if (o.maxBytes > 0 && o.maxFiles == 0)
                 o.maxFiles = 1;
@@ -38,7 +34,7 @@ namespace SKIRNIR_NAMESPACE
             std::error_code ec;
             std::filesystem::remove(mPath, ec);
         }
-        auto opened = detail::OpenSecureLogFile(mPath);
+        auto opened  = detail::OpenSecureLogFile(mPath);
         mFile        = opened.file;
         mCurrentSize = opened.currentSize;
     }
@@ -62,7 +58,7 @@ namespace SKIRNIR_NAMESPACE
         const std::string_view line = json.value();
         // simdjson::to_json does not include the trailing newline that
         // NDJSON expects; append it here.
-        const std::size_t      totalSize = line.size() + 1;
+        const std::size_t totalSize = line.size() + 1;
 
         std::lock_guard<std::mutex> lock(mMutex);
 
@@ -77,8 +73,8 @@ namespace SKIRNIR_NAMESPACE
                 try
                 {
                     auto reopened = detail::OpenSecureLogFile(mPath);
-                    mFile        = reopened.file;
-                    mCurrentSize = reopened.currentSize;
+                    mFile         = reopened.file;
+                    mCurrentSize  = reopened.currentSize;
                 }
                 catch (...)
                 {

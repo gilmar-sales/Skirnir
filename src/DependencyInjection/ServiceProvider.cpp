@@ -76,7 +76,7 @@ namespace SKIRNIR_NAMESPACE
 
             // Only validate the first registration (Singleton semantics).
             const auto& def = range.first->second;
-            if (def.lifetime == LifeTime::Singleton)
+            if (def.lifetime == LifeTime::Singleton && !def.openGeneric)
             {
                 // We rely on GetService's cycle detection to throw.
                 // Catch and convert to a friendly error.
@@ -113,7 +113,7 @@ namespace SKIRNIR_NAMESPACE
         std::set<ServiceId> captiveChecked;
         for (auto& [id, def] : *mServiceDefinitionMap)
         {
-            if (def.lifetime != LifeTime::Singleton)
+            if (def.lifetime != LifeTime::Singleton || def.openGeneric)
                 continue;
             if (!captiveChecked.insert(id).second)
                 continue;
@@ -178,6 +178,8 @@ namespace SKIRNIR_NAMESPACE
             for (auto it = range.first; it != range.second; ++it, ++idx)
             {
                 os << "      registration #" << idx;
+                if (it->second.openGeneric)
+                    os << " (open generic)";
                 if (!it->second.key.empty())
                     os << " key=\"" << it->second.key << "\"";
                 os << ", ctor deps: [";

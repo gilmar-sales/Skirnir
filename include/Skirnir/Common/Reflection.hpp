@@ -44,6 +44,24 @@ namespace refl
         return std::meta::display_string_of(^^T);
     }
 
+    /// Name of an (uninstantiated) class template, e.g. `Logger`.
+    template <template <typename...> class TOpen>
+    constexpr std::string_view template_name()
+    {
+        return std::meta::display_string_of(^^TOpen);
+    }
+
+    /// Name of the class template that @c T is a specialization of.
+    template <typename T>
+    constexpr std::string_view template_name_of()
+    {
+        return std::meta::display_string_of(std::meta::template_of(^^T));
+    }
+
+    template <typename T>
+    inline constexpr bool is_template_specialization_v =
+        std::meta::has_template_arguments(^^T);
+
     template <typename T>
     constexpr std::string_view type_namespace()
     {
