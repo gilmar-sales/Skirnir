@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.28)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 
-project(Skirnir LANGUAGES CXX VERSION 0.24.0)
+project(Skirnir LANGUAGES CXX VERSION 0.25.0)
 
 set(CMAKE_CXX_STANDARD 26)
 
@@ -24,10 +24,10 @@ if (NOT TARGET skirnir)
     FetchContent_Declare(
             simdjson
             GIT_REPOSITORY "https://github.com/simdjson/simdjson.git"
-            GIT_TAG "master"
+            GIT_TAG "v5.4.1"
             GIT_SHALLOW TRUE
     )
-    set(SIMDJSON_STATIC_REFLECTION ON CACHE BOOL "" FORCE)
+    set(SIMDJSON_STATIC_REFLECTION_MODE ON CACHE STRING "" FORCE)
     set(SIMDJSON_DEVELOPER_MODE OFF CACHE BOOL "" FORCE)
     set(SIMDJSON_BUILD_STATIC_LIB OFF CACHE BOOL "" FORCE)
     set(SIMDJSON_BUILD_TESTS OFF CACHE BOOL "" FORCE)
