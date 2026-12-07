@@ -130,9 +130,9 @@ jobs:
       uses: actions/cache@v4
       with:
         path: build
-        key: ${{ runner.os }}-${{ matrix.c_compiler }}-${{ matrix.build_type }}-Ninja-${{ hashFiles('CMakeLists.txt', '**/CMakeLists.txt', 'src/Baldr/**', 'test/**.cpp') }}
+        key: ${{ runner.os }}-${{ matrix.c_compiler }}-gcc16.2.0-${{ matrix.build_type }}-Ninja-${{ hashFiles('CMakeLists.txt', '**/CMakeLists.txt', 'src/Baldr/**', 'test/**.cpp') }}
         restore-keys: |
-          ${{ runner.os }}-${{ matrix.c_compiler }}-${{ matrix.build_type }}-Ninja-
+          ${{ runner.os }}-${{ matrix.c_compiler }}-gcc16.2.0-${{ matrix.build_type }}-Ninja-
 
     - name: Configure CMake
       shell: bash
