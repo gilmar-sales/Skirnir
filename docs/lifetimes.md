@@ -38,3 +38,17 @@ serviceCollection.AddTransient<MyTransient>();
 - Use **Singleton** for stateless services or services that are expensive to create
 - Use **Scoped** for services that should maintain state within a single request/scope
 - Use **Transient** for lightweight, stateless services
+## Thread Safety
+
+Resolution is safe to call from multiple threads at the same time:
+
+- **Singleton** and **keyed singleton** instances are constructed exactly once,
+  even when several threads request them for the first time.
+- **Scoped** instances are constructed once per scope. Threads that share a
+  scope see the same instance.
+- Cache hits take only a shared lock, so concurrent resolution of
+  already-constructed services does not serialize.
+
+Registration (`Add*` after the provider is built) and `Remove` must not run
+concurrently with resolution. Register all services before resolving from
+other threads.

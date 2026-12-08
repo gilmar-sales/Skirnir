@@ -1,8 +1,11 @@
 #pragma once
 
+#include <cstddef>
 #include <map>
+#include <optional>
 #include <ostream>
 #include <set>
+#include <shared_mutex>
 #include <string_view>
 #include <type_traits>
 #include <vector>
@@ -10,6 +13,7 @@
 #include "Skirnir/Common/Arc.hpp"
 #include "Skirnir/Common/LifeTime.hpp"
 #include "Skirnir/Common/Reflection.hpp"
+#include "Skirnir/DependencyInjection/ServiceCache.hpp"
 #include "Skirnir/DependencyInjection/ServiceDescriptor.hpp"
 #include "Skirnir/DependencyInjection/ServiceId.hpp"
 #include "Skirnir/DependencyInjection/ServiceRegistration.hpp"
@@ -25,6 +29,11 @@ namespace SKIRNIR_NAMESPACE
      * Supports both single (@ref GetService) and multi (@ref GetServices)
      * registration. For Singletons with multiple registrations, the first
      * registration wins (matching .NET behavior).
+     *
+     * Resolution is thread-safe. Singleton, keyed-singleton and scoped
+     * instances are constructed exactly once per cache, with a lock-free-
+     * style fast path for cache hits. Registration (the @c Add* methods) and
+     * @ref Remove must not run concurrently with resolution.
      */
     class ServiceProvider : public enable_arc_from_this<ServiceProvider>
     {
@@ -35,6 +44,8 @@ namespace SKIRNIR_NAMESPACE
          * @param serviceDefinitionMap Map of service definitions
          * @param singletonsCache      Cache for singleton instances
          * @param scopedsCache         Cache for scoped instances
+         * @param keyedSingletonsCache Cache for keyed singleton instances
+         * @param scopeCacheRegistry   Registry of live scoped caches
          * @param isScoped             Whether this provider is for a scope
          */
         explicit ServiceProvider(
@@ -115,16 +126,17 @@ namespace SKIRNIR_NAMESPACE
         std::optional<Arc<TService>> TryGetKeyedService(std::string_view key)
         {
             std::set<ServiceDescription> serviceIds;
-            service_registration::EnsureClosed<TService>(*mServiceDefinitionMap);
-            auto range =
-                mServiceDefinitionMap->equal_range(GetServiceId<TService>());
+            EnsureClosedSynced<TService>();
 
-            for (auto it = range.first; it != range.second; ++it)
+            // Definition pointers are collected under the lock and resolved
+            // after it is released, because factories take the lock again.
+            for (const ServiceDefinition* def :
+                 AllDefinitions(GetServiceId<TService>()))
             {
-                if (it->second.key == key)
+                if (def->key == key)
                 {
                     auto result =
-                        GetServiceImplNoThrow<TService>(serviceIds, it->second);
+                        GetServiceImplNoThrow<TService>(serviceIds, *def);
                     if (result)
                         return result;
                 }
@@ -144,15 +156,14 @@ namespace SKIRNIR_NAMESPACE
         {
             std::vector<Arc<TService>> results;
             auto serviceIds = std::set<ServiceDescription>();
-            service_registration::EnsureClosed<TService>(*mServiceDefinitionMap);
-            auto range =
-                mServiceDefinitionMap->equal_range(GetServiceId<TService>());
+            EnsureClosedSynced<TService>();
 
             std::set<Arc<void>> seen;
-            for (auto it = range.first; it != range.second; ++it)
+            for (const ServiceDefinition* def :
+                 AllDefinitions(GetServiceId<TService>()))
             {
                 auto service =
-                    GetServiceImplNoThrow<TService>(serviceIds, it->second);
+                    GetServiceImplNoThrow<TService>(serviceIds, *def);
                 if (service && seen.insert(service).second)
                 {
                     results.push_back(std::move(service));
@@ -167,6 +178,7 @@ namespace SKIRNIR_NAMESPACE
         template <typename TService>
         [[nodiscard]] bool Contains() const
         {
+            std::shared_lock read(mServiceDefinitionMap->mutex);
             return service_registration::IsRegistered<TService>(
                 *mServiceDefinitionMap);
         }
@@ -353,9 +365,8 @@ namespace SKIRNIR_NAMESPACE
                 std::tuple_size_v<refl::first_ctor_params_tuple<TService>> > 0)
         ServiceProvider& AddScoped()
         {
-            service_registration::AddServiceWithConstructorArgs<TContract,
-                                                                TService>(
-                *mServiceDefinitionMap, LifeTime::Scoped);
+            service_registration::AddServiceWithConstructorArgs<
+                TContract, TService>(*mServiceDefinitionMap, LifeTime::Scoped);
             return *this;
         }
 
@@ -364,9 +375,8 @@ namespace SKIRNIR_NAMESPACE
                 std::tuple_size_v<refl::first_ctor_params_tuple<TService>> > 0)
         ServiceProvider& AddScoped()
         {
-            service_registration::AddServiceWithConstructorArgs<TService,
-                                                                TService>(
-                *mServiceDefinitionMap, LifeTime::Scoped);
+            service_registration::AddServiceWithConstructorArgs<
+                TService, TService>(*mServiceDefinitionMap, LifeTime::Scoped);
             return *this;
         }
 
@@ -410,26 +420,43 @@ namespace SKIRNIR_NAMESPACE
          * @brief Removes every registration of @c TService and evicts that
          *        type from singleton, keyed-singleton, and live scoped caches.
          *
+         * Must not run concurrently with resolution.
+         *
          * @return @c true if at least one registration was removed.
          */
         template <typename TService>
         bool Remove()
         {
             const ServiceId id = GetServiceId<TService>();
-            const auto erased  = mServiceDefinitionMap->erase(id);
 
-            mSingletonsCache->erase(id);
-            mScopeCache->erase(id);
-
-            for (auto it = mKeyedSingletonsCache->begin();
-                 it != mKeyedSingletonsCache->end();)
+            std::size_t erased = 0;
             {
-                if (it->first.first == id)
-                    it = mKeyedSingletonsCache->erase(it);
-                else
-                    ++it;
+                std::unique_lock write(mServiceDefinitionMap->mutex);
+                erased = mServiceDefinitionMap->erase(id);
             }
 
+            {
+                std::unique_lock write(mSingletonsCache->mutex);
+                mSingletonsCache->erase(id);
+            }
+            {
+                std::unique_lock write(mScopeCache->mutex);
+                mScopeCache->erase(id);
+            }
+            {
+                std::unique_lock write(mKeyedSingletonsCache->mutex);
+                for (auto it = mKeyedSingletonsCache->begin();
+                     it != mKeyedSingletonsCache->end();)
+                {
+                    if (it->first.first == id)
+                        it = mKeyedSingletonsCache->erase(it);
+                    else
+                        ++it;
+                }
+            }
+
+            // Takes each tracked scope cache's lock itself, so no cache lock
+            // may be held here.
             mScopeCacheRegistry->EraseService(id);
             return erased > 0;
         }
@@ -445,9 +472,7 @@ namespace SKIRNIR_NAMESPACE
          * For every Singleton registration, attempts to construct an
          * instance so missing transitive dependencies and unresolved ctors
          * surface eagerly. Aggregates failures and throws a single
-         * @c std::runtime_error listing every missing service. Successfully
-         * constructed singletons are stored in the cache so subsequent
-         * @ref GetService calls are free.
+         * @c std::runtime_error listing every missing service.
          *
          * Also detects captive-dependency situations: a Singleton that
          * transitively depends on a Scoped service. Such configurations are
@@ -464,7 +489,8 @@ namespace SKIRNIR_NAMESPACE
          */
         void PrintDiagnostics(std::ostream& os) const;
 
-      public:
+        // ----- Internal resolution ------------------------------------
+
         /**
          * @brief Internal implementation of service resolution.
          *
@@ -480,12 +506,12 @@ namespace SKIRNIR_NAMESPACE
             if constexpr (std::is_same_v<TService, ServiceProvider>)
                 return shared_from_this();
 
-            auto serviceDescription =
+            const auto serviceDescription =
                 ServiceDescription { .id   = GetServiceId<TService>(),
                                      .name = refl::type_name<TService>() };
 
             if (servicesDescriptions.contains(serviceDescription) &&
-                !mSingletonsCache->contains(GetServiceId<TService>()))
+                !FindCached(*mSingletonsCache, GetServiceId<TService>()))
             {
                 mLogger->LogFatal("Circular dependency detected between "
                                   "services: '{}' and '{}'",
@@ -496,18 +522,17 @@ namespace SKIRNIR_NAMESPACE
             servicesDescriptions.insert(serviceDescription);
 
             // Resolve the first registration (for single GetService).
-            service_registration::EnsureClosed<TService>(*mServiceDefinitionMap);
-            auto range =
-                mServiceDefinitionMap->equal_range(GetServiceId<TService>());
-            if (range.first == range.second)
+            EnsureClosedSynced<TService>();
+            const ServiceDefinition* serviceDefinition =
+                FirstDefinition(GetServiceId<TService>());
+            if (!serviceDefinition)
             {
                 mLogger->LogFatal("Unable to get unregistered service: '{}'",
                                   refl::type_name<TService>());
             }
-            const auto& serviceDefinition = range.first->second;
 
             return GetServiceImpl<TService>(servicesDescriptions,
-                                            serviceDefinition);
+                                            *serviceDefinition);
         }
 
         /**
@@ -522,13 +547,13 @@ namespace SKIRNIR_NAMESPACE
             if constexpr (std::is_same_v<TService, ServiceProvider>)
                 return shared_from_this();
 
-            service_registration::EnsureClosed<TService>(*mServiceDefinitionMap);
-            auto range =
-                mServiceDefinitionMap->equal_range(GetServiceId<TService>());
-            if (range.first == range.second)
+            EnsureClosedSynced<TService>();
+            const ServiceDefinition* serviceDefinition =
+                FirstDefinition(GetServiceId<TService>());
+            if (!serviceDefinition)
                 return nullptr;
             return GetServiceImplNoThrow<TService>(servicesDescriptions,
-                                                   range.first->second);
+                                                   *serviceDefinition);
         }
 
         template <typename TService>
@@ -556,9 +581,7 @@ namespace SKIRNIR_NAMESPACE
                 case LifeTime::Transient: {
                     auto service =
                         serviceDefinition.factory(*this, servicesDescriptions);
-                    servicesDescriptions.erase(ServiceDescription {
-                        .id   = GetServiceId<TService>(),
-                        .name = refl::type_name<TService>() });
+                    ForgetDescription<TService>(servicesDescriptions);
                     return ArcCast<TService>(service);
                 }
                 case LifeTime::Singleton: {
@@ -568,66 +591,41 @@ namespace SKIRNIR_NAMESPACE
                         // keys produce distinct instances.
                         const auto cacheKey = std::make_pair(
                             GetServiceId<TService>(), serviceDefinition.key);
-                        const auto it = mKeyedSingletonsCache->find(cacheKey);
+                        auto service = GetOrCreateCached(
+                            *mKeyedSingletonsCache, cacheKey, [&] {
+                                return serviceDefinition.factory(
+                                    *this, servicesDescriptions);
+                            });
 
-                        if (it == mKeyedSingletonsCache->end())
-                        {
-                            auto service = serviceDefinition.factory(
-                                *this, servicesDescriptions);
-                            mKeyedSingletonsCache->emplace(cacheKey, service);
-                            servicesDescriptions.erase(ServiceDescription {
-                                .id   = GetServiceId<TService>(),
-                                .name = refl::type_name<TService>() });
-                            return ArcCast<TService>(service);
-                        }
-
-                        servicesDescriptions.erase(ServiceDescription {
-                            .id   = GetServiceId<TService>(),
-                            .name = refl::type_name<TService>() });
-                        return ArcCast<TService>(it->second);
-                    }
-
-                    const auto it =
-                        mSingletonsCache->find(GetServiceId<TService>());
-
-                    if (it == mSingletonsCache->end())
-                    {
-                        auto service =
-                            serviceDefinition.factory(*this,
-                                                      servicesDescriptions);
-
-                        if constexpr (std::is_base_of_v<IApplication, TService>)
-                        {
-                            mApplication = ArcCast<IApplication>(service);
-                            servicesDescriptions.erase(ServiceDescription {
-                                .id   = GetServiceId<TService>(),
-                                .name = refl::type_name<TService>() });
-                            return ArcCast<TService>(service);
-                        }
-
-                        mSingletonsCache->emplace(GetServiceId<TService>(),
-                                                  service);
-
-                        servicesDescriptions.erase(ServiceDescription {
-                            .id   = GetServiceId<TService>(),
-                            .name = refl::type_name<TService>() });
+                        ForgetDescription<TService>(servicesDescriptions);
                         return ArcCast<TService>(service);
                     }
 
                     if constexpr (std::is_base_of_v<IApplication, TService>)
                     {
-                        return ArcCast<TService>(mApplication.lock());
+                        // The application is never cached; it is kept in
+                        // mApplication. Creation is still serialized so the
+                        // weak reference is written safely.
+                        std::lock_guard creation(mSingletonsCache->creation);
+                        auto            service =
+                            serviceDefinition.factory(*this,
+                                                      servicesDescriptions);
+                        mApplication = ArcCast<IApplication>(service);
+
+                        ForgetDescription<TService>(servicesDescriptions);
+                        return ArcCast<TService>(service);
                     }
 
-                    servicesDescriptions.erase(ServiceDescription {
-                        .id   = GetServiceId<TService>(),
-                        .name = refl::type_name<TService>() });
+                    auto service = GetOrCreateCached(
+                        *mSingletonsCache, GetServiceId<TService>(), [&] {
+                            return serviceDefinition.factory(
+                                *this, servicesDescriptions);
+                        });
 
-                    return ArcCast<TService>(
-                        mSingletonsCache->at(GetServiceId<TService>()));
+                    ForgetDescription<TService>(servicesDescriptions);
+                    return ArcCast<TService>(service);
                 }
                 case LifeTime::Scoped: {
-
                     if (!mIsScoped)
                     {
                         mLogger->LogFatal(
@@ -636,26 +634,14 @@ namespace SKIRNIR_NAMESPACE
                             refl::type_name<TService>());
                     }
 
-                    const auto it = mScopeCache->find(GetServiceId<TService>());
+                    auto service = GetOrCreateCached(
+                        *mScopeCache, GetServiceId<TService>(), [&] {
+                            return serviceDefinition.factory(
+                                *this, servicesDescriptions);
+                        });
 
-                    if (it == mScopeCache->end())
-                    {
-                        auto service =
-                            serviceDefinition.factory(*this,
-                                                      servicesDescriptions);
-                        mScopeCache->emplace(GetServiceId<TService>(), service);
-                        servicesDescriptions.erase(ServiceDescription {
-                            .id   = GetServiceId<TService>(),
-                            .name = refl::type_name<TService>() });
-                        return ArcCast<TService>(service);
-                    }
-
-                    servicesDescriptions.erase(ServiceDescription {
-                        .id   = GetServiceId<TService>(),
-                        .name = refl::type_name<TService>() });
-
-                    return ArcCast<TService>(
-                        mScopeCache->at(GetServiceId<TService>()));
+                    ForgetDescription<TService>(servicesDescriptions);
+                    return ArcCast<TService>(service);
                 }
             }
 
@@ -663,6 +649,69 @@ namespace SKIRNIR_NAMESPACE
         }
 
         friend class ServiceCollection;
+
+      private:
+        /// Removes @p TService from the in-flight set of a resolution.
+        template <typename TService>
+        static void ForgetDescription(
+            std::set<ServiceDescription>& servicesDescriptions)
+        {
+            servicesDescriptions.erase(ServiceDescription {
+                .id   = GetServiceId<TService>(),
+                .name = refl::type_name<TService>() });
+        }
+
+        /**
+         * @brief Closes the open generic behind @p TService once, if needed.
+         *
+         * Double-checked like the caches. The common case (nothing to close)
+         * takes only a shared lock. The exclusive lock is taken only when the
+         * definition must be inserted, and @c EnsureClosed re-checks under it.
+         * Non-template types compile to nothing.
+         */
+        template <typename TService>
+        void EnsureClosedSynced()
+        {
+            if constexpr (service_registration::ClosableOpenGeneric<TService>)
+            {
+                const ServiceId id     = GetServiceId<TService>();
+                const ServiceId openId = GetOpenGenericIdOf<TService>();
+                {
+                    std::shared_lock read(mServiceDefinitionMap->mutex);
+                    if (mServiceDefinitionMap->contains(id) ||
+                        !mServiceDefinitionMap->contains(openId))
+                        return;
+                }
+                std::unique_lock write(mServiceDefinitionMap->mutex);
+                service_registration::EnsureClosed<TService>(
+                    *mServiceDefinitionMap);
+            }
+        }
+
+        /// First definition registered for @p id, or @c nullptr. The pointer
+        /// stays valid across inserts (multimap nodes are stable) but not
+        /// across @ref Remove.
+        const ServiceDefinition* FirstDefinition(ServiceId id) const
+        {
+            std::shared_lock read(mServiceDefinitionMap->mutex);
+            auto             range = mServiceDefinitionMap->equal_range(id);
+            if (range.first == range.second)
+                return nullptr;
+            return &range.first->second;
+        }
+
+        /// Every definition registered for @p id, as stable pointers. The
+        /// lock is released on return, so the caller may resolve them while
+        /// factories take the lock again.
+        std::vector<const ServiceDefinition*> AllDefinitions(ServiceId id) const
+        {
+            std::shared_lock read(mServiceDefinitionMap->mutex);
+            std::vector<const ServiceDefinition*> defs;
+            auto range = mServiceDefinitionMap->equal_range(id);
+            for (auto it = range.first; it != range.second; ++it)
+                defs.push_back(&it->second);
+            return defs;
+        }
 
         bool mIsScoped;
 
