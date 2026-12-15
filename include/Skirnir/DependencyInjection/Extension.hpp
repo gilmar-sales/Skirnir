@@ -3,17 +3,36 @@
 #include "Skirnir/Common/Namespace.hpp"
 #include "Skirnir/Common/Arc.hpp"
 #include "Skirnir/DependencyInjection/ServiceCollection.hpp"
+#include "Skirnir/DependencyInjection/ServiceId.hpp"
+#include "Skirnir/Export.hpp"
+
+#include <string_view>
 
 namespace SKIRNIR_NAMESPACE
 {
     using ExtensionId = unsigned long;
 
-    inline ExtensionId ExtensionCount = 0;
+    /**
+     * @brief Maps a type name to a dense @c ExtensionId (0..N-1).
+     *
+     * Separate from the @c ServiceId space: the two id spaces never share a
+     * counter, so registering extensions does not leave gaps in service ids.
+     * Same process-wide guarantees as @c RegisterTypeName.
+     */
+    SKR_API ExtensionId RegisterExtensionName(std::string_view typeName);
 
+    /**
+     * @brief Id of extension type @c T, unique across all modules.
+     *
+     * Goes through the process-wide registry. A per-image static counter
+     * would make two modules number their extensions from 0 and report
+     * different extensions as the same one.
+     */
     template <typename T>
-    constexpr auto GetExtensionId() -> ExtensionId
+    auto GetExtensionId() -> ExtensionId
     {
-        static auto id = ExtensionCount++;
+        static const ExtensionId id =
+            RegisterExtensionName(refl::type_name<T>());
 
         return id;
     }

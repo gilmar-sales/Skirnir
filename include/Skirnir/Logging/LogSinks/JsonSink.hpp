@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Skirnir/Export.hpp"
+
 #include <cstddef>
 #include <cstdio>
 #include <filesystem>
@@ -20,7 +22,7 @@ namespace SKIRNIR_NAMESPACE
      *  point substitution. Optional @c FileSinkOptions (rotation, etc.)
      *  apply to the file variant.
      */
-    class JsonSink final : public ILogSink
+    class SKR_API JsonSink final : public ILogSink
     {
       public:
         explicit JsonSink(std::ostream& os);

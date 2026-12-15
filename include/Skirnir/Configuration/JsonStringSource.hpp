@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Skirnir/Export.hpp"
+
 #include <string>
 
 #include "Skirnir/Configuration/Aliases.hpp"
@@ -10,7 +12,7 @@ namespace SKIRNIR_NAMESPACE
     /**
      * @brief Parses configuration from a JSON string.
      */
-    class JsonStringSource final : public IConfigurationSource
+    class SKR_API JsonStringSource final : public IConfigurationSource
     {
       public:
         explicit JsonStringSource(std::string json);

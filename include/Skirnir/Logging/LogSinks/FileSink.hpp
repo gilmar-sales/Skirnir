@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Skirnir/Export.hpp"
+
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
@@ -53,7 +55,7 @@ namespace SKIRNIR_NAMESPACE
      *  permissions on POSIX. If @c FileSinkOptions::maxBytes is set,
      *  the sink rotates the file on size.
      */
-    class FileSink final : public ILogSink
+    class SKR_API FileSink final : public ILogSink
     {
       public:
         explicit FileSink(std::filesystem::path path, bool autoFlush = true);

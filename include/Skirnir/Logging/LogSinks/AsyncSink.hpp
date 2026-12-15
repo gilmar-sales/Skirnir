@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Skirnir/Export.hpp"
+
 #include <atomic>
 #include <condition_variable>
 #include <cstddef>
@@ -21,7 +23,7 @@ namespace SKIRNIR_NAMESPACE
      *        new record is dropped and a counter is incremented
      *        (exposable via @c DroppedCount).
      */
-    class AsyncSink final : public ILogSink
+    class SKR_API AsyncSink final : public ILogSink
     {
       public:
         explicit AsyncSink(Arc<ILogSink> inner,

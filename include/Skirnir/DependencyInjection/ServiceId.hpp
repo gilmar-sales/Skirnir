@@ -5,6 +5,7 @@
 
 #include "Skirnir/Common/Namespace.hpp"
 #include "Skirnir/Common/Reflection.hpp"
+#include "Skirnir/Export.hpp"
 
 namespace SKIRNIR_NAMESPACE
 {
@@ -16,8 +17,13 @@ namespace SKIRNIR_NAMESPACE
      * The same name always yields the same id for the lifetime of the
      * process, which keeps @c GetServiceId consistent across static libs
      * and DSOs (unlike a per-TU counter / static local).
+     *
+     * The registry lives in the Skirnir library itself. In a shared build
+     * every module (executable, Freya.dll, plugins) must call this single
+     * exported definition; a copy per module would hand out different ids
+     * for the same type.
      */
-    ServiceId RegisterTypeName(std::string_view typeName);
+    SKR_API ServiceId RegisterTypeName(std::string_view typeName);
 
     template <typename T>
     auto GetServiceId() -> ServiceId

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Skirnir/Export.hpp"
+
 #include "Skirnir/Logging/Logger.hpp"
 
 #include <string>
@@ -20,7 +22,7 @@ namespace SKIRNIR_NAMESPACE
      * request's log. This is the caller's responsibility when the
      * handle is captured into asynchronous tasks.
      */
-    class LogScope
+    class SKR_API LogScope
     {
       public:
         LogScope(Arc<LoggerOptions> options, std::string name);

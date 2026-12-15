@@ -1,4 +1,5 @@
 #include "Skirnir/DependencyInjection/ServiceId.hpp"
+#include "Skirnir/DependencyInjection/Extension.hpp"
 
 #include <mutex>
 #include <string>
@@ -6,21 +7,53 @@
 
 namespace SKIRNIR_NAMESPACE
 {
-    ServiceId RegisterTypeName(std::string_view typeName)
+    namespace
     {
-        static std::mutex                              mutex;
-        static std::unordered_map<std::string, ServiceId> ids;
-        static ServiceId                               nextId = 0;
-
-        std::lock_guard lock(mutex);
-
-        const auto [it, inserted] =
-            ids.try_emplace(std::string(typeName), nextId);
-        if (inserted)
+        /// Dense name -> id registry. Each instance has its own id space.
+        template <typename TId>
+        class NameRegistry
         {
-            ++nextId;
+          public:
+            TId Register(std::string_view name)
+            {
+                std::lock_guard lock(mMutex);
+
+                const auto [it, inserted] =
+                    mIds.try_emplace(std::string(name), mNext);
+                if (inserted)
+                {
+                    ++mNext;
+                }
+
+                return it->second;
+            }
+
+          private:
+            std::mutex                         mMutex;
+            std::unordered_map<std::string, TId> mIds;
+            TId                                mNext = 0;
+        };
+
+        NameRegistry<ServiceId>& ServiceNames()
+        {
+            static NameRegistry<ServiceId> registry;
+            return registry;
         }
 
-        return it->second;
+        NameRegistry<ExtensionId>& ExtensionNames()
+        {
+            static NameRegistry<ExtensionId> registry;
+            return registry;
+        }
+    } // namespace
+
+    ServiceId RegisterTypeName(std::string_view typeName)
+    {
+        return ServiceNames().Register(typeName);
+    }
+
+    ExtensionId RegisterExtensionName(std::string_view typeName)
+    {
+        return ExtensionNames().Register(typeName);
     }
 } // namespace SKIRNIR_NAMESPACE

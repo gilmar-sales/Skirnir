@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Skirnir/Export.hpp"
+
 #include <cstddef>
 #include <map>
 #include <optional>
@@ -35,7 +37,7 @@ namespace SKIRNIR_NAMESPACE
      * style fast path for cache hits. Registration (the @c Add* methods) and
      * @ref Remove must not run concurrently with resolution.
      */
-    class ServiceProvider : public enable_arc_from_this<ServiceProvider>
+    class SKR_API ServiceProvider : public enable_arc_from_this<ServiceProvider>
     {
       public:
         /**

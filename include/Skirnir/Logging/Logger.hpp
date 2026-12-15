@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Skirnir/Export.hpp"
+
 #include "Skirnir/Common/Arc.hpp"
 #include "Skirnir/Common/Reflection.hpp"
 #include "Skirnir/Logging/LogLevel.hpp"
@@ -42,7 +44,7 @@ namespace SKIRNIR_NAMESPACE
      * filesystem permissions or rotation policy is the caller's to
      * configure.
      */
-    class LoggerOptions : public enable_arc_from_this<LoggerOptions>
+    class SKR_API LoggerOptions : public enable_arc_from_this<LoggerOptions>
     {
       public:
 #ifdef NDEBUG

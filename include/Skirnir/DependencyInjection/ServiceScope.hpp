@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Skirnir/Export.hpp"
+
 #include "Skirnir/Common/Arc.hpp"
 #include "Skirnir/DependencyInjection/ServiceDescriptor.hpp"
 #include "Skirnir/DependencyInjection/ServiceProvider.hpp"
@@ -7,7 +9,7 @@
 namespace SKIRNIR_NAMESPACE
 {
 
-    class ServiceScope
+    class SKR_API ServiceScope
     {
       public:
         /**

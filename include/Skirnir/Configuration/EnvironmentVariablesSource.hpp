@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Skirnir/Export.hpp"
+
 #include <string>
 
 #include "Skirnir/Configuration/Aliases.hpp"
@@ -21,7 +23,7 @@ namespace SKIRNIR_NAMESPACE
      * and doubles become numbers, everything else stays a string. This
      * matches the behavior of @c InMemorySource.
      */
-    class EnvironmentVariablesSource final : public IConfigurationSource
+    class SKR_API EnvironmentVariablesSource final : public IConfigurationSource
     {
       public:
         explicit EnvironmentVariablesSource(std::string prefix = {});

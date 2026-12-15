@@ -3,11 +3,13 @@ cmake_minimum_required(VERSION 3.28)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 
-project(Skirnir LANGUAGES CXX VERSION 0.25.1)
+project(Skirnir LANGUAGES CXX VERSION 0.26.0)
 
 set(CMAKE_CXX_STANDARD 26)
 
 option(SKIRNIR_USE_FMT "Use the fmt library for logging" OFF)
+option(SKIRNIR_BUILD_SHARED
+        "Build Skirnir as a shared library (skirnir.dll / libskirnir.so)" OFF)
 
 if (NOT TARGET skirnir)
 
@@ -15,7 +17,19 @@ if (NOT TARGET skirnir)
 
     file(GLOB_RECURSE SKIRNIR_SRC src/**.cpp)
 
-    add_library(skirnir ${SKIRNIR_SRC})
+    if (SKIRNIR_BUILD_SHARED)
+        # Every module must share one copy of the process-wide state
+        # (type-name registry, logger scope stack). Consumers import it.
+        set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+
+        add_library(skirnir SHARED ${SKIRNIR_SRC})
+
+        target_compile_definitions(skirnir PRIVATE SKIRNIR_BUILDING_DLL)
+    else ()
+        add_library(skirnir STATIC ${SKIRNIR_SRC})
+
+        target_compile_definitions(skirnir PUBLIC SKIRNIR_STATIC)
+    endif ()
 
     add_library(skirnir::skirnir ALIAS skirnir)
 

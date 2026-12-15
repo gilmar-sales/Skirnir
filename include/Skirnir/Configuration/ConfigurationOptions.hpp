@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Skirnir/Export.hpp"
+
 #include <memory>
 #include <optional>
 #include <string>
@@ -19,7 +21,7 @@ namespace SKIRNIR_NAMESPACE
      * Each instance owns the parser that backs its element, so a sub-section
      * can outlive the configuration it was derived from.
      */
-    class ConfigurationOptions
+    class SKR_API ConfigurationOptions
     {
       public:
         ConfigurationOptions() = default;

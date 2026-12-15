@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Skirnir/Export.hpp"
+
 #include <cstdint>
 #include <filesystem>
 
@@ -15,7 +17,7 @@ namespace SKIRNIR_NAMESPACE
      * maximum accepted file size is capped at @c maxSize bytes (default
      * 16 MiB). Set @c maxSize to a negative value to disable the cap.
      */
-    class JsonFileSource final : public IConfigurationSource
+    class SKR_API JsonFileSource final : public IConfigurationSource
     {
       public:
         static constexpr std::int64_t DefaultMaxSize = 16 * 1024 * 1024;

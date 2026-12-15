@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Skirnir/Export.hpp"
+
 #include <filesystem>
 #include <initializer_list>
 #include <string>
@@ -20,7 +22,7 @@ namespace SKIRNIR_NAMESPACE
      * Later sources override earlier ones. Object keys are merged
      * recursively; non-object values are replaced wholesale.
      */
-    class ConfigurationBuilder
+    class SKR_API ConfigurationBuilder
     {
       public:
         ConfigurationBuilder() = default;

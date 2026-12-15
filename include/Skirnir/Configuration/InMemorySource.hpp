@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Skirnir/Export.hpp"
+
 #include <initializer_list>
 #include <map>
 #include <string>
@@ -14,7 +16,7 @@ namespace SKIRNIR_NAMESPACE
      * @brief In-memory source with string overrides, useful for tests and
      *        environment-style overrides.
      */
-    class InMemorySource final : public IConfigurationSource
+    class SKR_API InMemorySource final : public IConfigurationSource
     {
       public:
         InMemorySource() = default;
