@@ -422,7 +422,10 @@ namespace SKIRNIR_NAMESPACE
          * @brief Removes every registration of @c TService and evicts that
          *        type from singleton, keyed-singleton, and live scoped caches.
          *
-         * Must not run concurrently with resolution.
+         * Evicted instances are destroyed after every lock is released, so
+         * their destructors may resolve services from this provider. Resolution
+         * on another thread that races with this call is not coordinated with
+         * it.
          *
          * @return @c true if at least one registration was removed.
          */
@@ -431,36 +434,36 @@ namespace SKIRNIR_NAMESPACE
         {
             const ServiceId id = GetServiceId<TService>();
 
-            std::size_t erased = 0;
-            {
-                std::unique_lock write(mServiceDefinitionMap->mutex);
-                erased = mServiceDefinitionMap->erase(id);
-            }
+            // Destructors may resolve services from this provider, so values
+            // are destroyed only after the locks are released.
+            std::vector<ServiceDefinition> removedDefinitions;
+            std::vector<Arc<void>>        doomed;
 
             {
-                std::unique_lock write(mSingletonsCache->mutex);
-                mSingletonsCache->erase(id);
-            }
-            {
-                std::unique_lock write(mScopeCache->mutex);
-                mScopeCache->erase(id);
-            }
-            {
-                std::unique_lock write(mKeyedSingletonsCache->mutex);
-                for (auto it = mKeyedSingletonsCache->begin();
-                     it != mKeyedSingletonsCache->end();)
+                std::unique_lock write(mServiceDefinitionMap->mutex);
+                const auto [first, last] = mServiceDefinitionMap->equal_range(id);
+                for (auto it = first; it != last; ++it)
                 {
-                    if (it->first.first == id)
-                        it = mKeyedSingletonsCache->erase(it);
-                    else
-                        ++it;
+                    removedDefinitions.push_back(std::move(it->second));
                 }
+                mServiceDefinitionMap->erase(first, last);
             }
+
+            ExtractCachedIf(
+                *mSingletonsCache, [id](ServiceId key) { return key == id; },
+                doomed);
+            ExtractCachedIf(
+                *mScopeCache, [id](ServiceId key) { return key == id; },
+                doomed);
+            ExtractCachedIf(
+                *mKeyedSingletonsCache,
+                [id](const auto& key) { return key.first == id; }, doomed);
 
             // Takes each tracked scope cache's lock itself, so no cache lock
             // may be held here.
-            mScopeCacheRegistry->EraseService(id);
-            return erased > 0;
+            mScopeCacheRegistry->EraseService(id, doomed);
+
+            return !removedDefinitions.empty();
         }
 
         /**

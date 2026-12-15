@@ -88,6 +88,25 @@ namespace SKIRNIR_NAMESPACE
         return cache.try_emplace(key, std::move(created)).first->second;
     }
 
+    template <typename TCache, typename TMatch>
+    void ExtractCachedIf(TCache& cache, TMatch&& matches,
+                         std::vector<Arc<void>>& out)
+    {
+        std::unique_lock write(cache.mutex);
+        for (auto it = cache.begin(); it != cache.end();)
+        {
+            if (matches(it->first))
+            {
+                out.push_back(std::move(it->second));
+                it = cache.erase(it);
+            }
+            else
+            {
+                ++it;
+            }
+        }
+    }
+
     /**
      * @brief Tracks live scoped-instance caches so @c Remove can evict
      *        entries from scopes that outlive a late-unregistered service.
@@ -103,20 +122,26 @@ namespace SKIRNIR_NAMESPACE
             caches.push_back(cache);
         }
 
-        /// Erases @p id from every live tracked cache. Call with no cache
-        /// lock held, since this takes each cache's lock.
-        void EraseService(ServiceId id)
+        void EraseService(ServiceId id, std::vector<Arc<void>>& doomed)
         {
-            std::lock_guard lock(mutex);
-            std::erase_if(caches, [id](WeakArc<ServicesCache>& weak) {
-                if (auto cache = weak.lock())
-                {
-                    std::unique_lock write(cache->mutex);
-                    cache->erase(id);
-                    return false;
-                }
-                return true;
-            });
+            std::vector<Arc<ServicesCache>> live;
+            {
+                std::lock_guard lock(mutex);
+                std::erase_if(caches, [&live](const WeakArc<ServicesCache>& weak) {
+                    if (auto cache = weak.lock())
+                    {
+                        live.push_back(std::move(cache));
+                        return false;
+                    }
+                    return true;
+                });
+            }
+
+            for (auto& cache : live)
+            {
+                ExtractCachedIf(
+                    *cache, [id](ServiceId key) { return key == id; }, doomed);
+            }
         }
 
         std::mutex                          mutex;

@@ -198,9 +198,17 @@ namespace SKIRNIR_NAMESPACE
 
     void LoggerOptions::ClearSinks()
     {
-        std::lock_guard<std::mutex> lock(mSinksMutex);
-        mSinks.clear();
-        PublishSinks();
+        // A sink destructor may call AddSink, which takes mSinksMutex, so
+        // sinks are released after the lock is gone.
+        std::vector<Arc<ILogSink>>                        removed;
+        std::shared_ptr<const std::vector<Arc<ILogSink>>> previousSnapshot;
+        {
+            std::lock_guard<std::mutex> lock(mSinksMutex);
+            removed          = std::move(mSinks);
+            mSinks.clear();
+            previousSnapshot = mSinkSnapshot;
+            PublishSinks();
+        }
     }
 
     void LoggerOptions::PushScope(std::string name)
