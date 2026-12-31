@@ -35,6 +35,109 @@ namespace SKIRNIR_NAMESPACE
         }
     } // namespace
 
+    Arc<void> ServiceProvider::ResolveRequired(const ResolutionRequest& request)
+    {
+        const ServiceDefinition* definition = FirstDefinition(request.id);
+        auto                     service =
+            definition ? Instantiate(*definition, request) : Arc<void> {};
+        if (!service)
+        {
+            mLogger->LogFatal("Unable to get unregistered service: '{}'",
+                              request.name);
+        }
+        return service;
+    }
+
+    Arc<void> ServiceProvider::TryResolve(const ResolutionRequest& request)
+    {
+        const ServiceDefinition* definition = FirstDefinition(request.id);
+        if (!definition)
+            return nullptr;
+
+        return TryInstantiate(*definition, request);
+    }
+
+    Arc<void> ServiceProvider::TryInstantiate(
+        const ServiceDefinition& definition, const ResolutionRequest& request)
+    {
+        if (definition.lifetime == LifeTime::Scoped && !mIsScoped)
+            return nullptr;
+
+        return Instantiate(definition, request);
+    }
+
+    Arc<void> ServiceProvider::Instantiate(const ServiceDefinition& definition,
+                                           const ResolutionRequest& request)
+    {
+        switch (definition.lifetime)
+        {
+            case LifeTime::Transient:
+                return Construct(definition, request, *mScopeCache);
+            case LifeTime::Singleton: {
+                if (request.isApplication && definition.key.empty())
+                {
+                    // The application is never cached; it is kept in
+                    // mApplication. Creation is still serialized so the weak
+                    // reference is written safely.
+                    std::lock_guard creation(mSingletonsCache->CreationMutex());
+                    auto            service =
+                        Construct(definition, request, *mSingletonsCache);
+                    mApplication = ArcCast<IApplication>(service);
+                    return service;
+                }
+
+                return GetOrCreate(definition, request, *mSingletonsCache);
+            }
+            case LifeTime::Scoped: {
+                if (!mIsScoped)
+                {
+                    mLogger->LogFatal(
+                        "Unable to get 'Scoped' {} service into Root "
+                        "Service Provider. Create an scope first.",
+                        request.name);
+                }
+
+                return GetOrCreate(definition, request, *mScopeCache);
+            }
+        }
+
+        return nullptr;
+    }
+
+    Arc<void> ServiceProvider::GetOrCreate(const ServiceDefinition& definition,
+                                           const ResolutionRequest& request,
+                                           InstanceCache&           cache)
+    {
+        const auto create = [&] {
+            return Construct(definition, request, cache);
+        };
+
+        // Distinct keys of one contract are distinct instances.
+        if (!definition.key.empty())
+        {
+            return cache.GetOrCreate(
+                KeyedServiceId { request.id, definition.key }, create);
+        }
+
+        return cache.GetOrCreate(request.id, create);
+    }
+
+    Arc<void> ServiceProvider::Construct(const ServiceDefinition& definition,
+                                         const ResolutionRequest& request,
+                                         const InstanceCache&     cache)
+    {
+        if (detail::ResolutionFrame::IsUnderConstruction(&definition, &cache))
+        {
+            mLogger->LogFatal(
+                "Circular dependency detected between services: '{}' "
+                "and '{}'",
+                request.name, detail::InnermostResolutionFrame()->name);
+        }
+
+        detail::ResolutionFrame frame(&definition, &cache, request.name);
+        return definition.factory(*this);
+    }
+
     Arc<ServiceScope> ServiceProvider::CreateServiceScope() const
     {
         auto scopeCache = MakeArc<InstanceCache>();

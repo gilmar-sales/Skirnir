@@ -137,9 +137,9 @@ namespace SKIRNIR_NAMESPACE
             {
                 if (def->key == key)
                 {
-                    auto result = TryInstantiate<TService>(*def);
-                    if (result)
-                        return result;
+                    if (auto service = TryInstantiate(
+                            *def, ResolutionRequestFor<TService>()))
+                        return ArcCast<TService>(std::move(service));
                 }
             }
             return std::nullopt;
@@ -162,7 +162,8 @@ namespace SKIRNIR_NAMESPACE
             for (const ServiceDefinition* def :
                  AllDefinitions(GetServiceId<TService>()))
             {
-                auto service = TryInstantiate<TService>(*def);
+                auto service = ArcCast<TService>(
+                    TryInstantiate(*def, ResolutionRequestFor<TService>()));
                 if (service && seen.insert(service).second)
                 {
                     results.push_back(std::move(service));
@@ -488,44 +489,41 @@ namespace SKIRNIR_NAMESPACE
         friend class ServiceCollection;
 
       private:
-        template <typename TService>
-        [[noreturn]] void FailUnregistered()
+        // What the non-template resolution needs to know about a service type.
+        struct ResolutionRequest
         {
-            mLogger->LogFatal("Unable to get unregistered service: '{}'",
-                              refl::type_name<TService>());
-            std::unreachable();
+            ServiceId        id;
+            std::string_view name;
+            bool             isApplication;
+        };
+
+        template <typename TService>
+        static ResolutionRequest ResolutionRequestFor()
+        {
+            return { .id   = GetServiceId<TService>(),
+                     .name = refl::type_name<TService>(),
+                     .isApplication =
+                         std::is_base_of_v<IApplication, TService> };
         }
 
-        // Kept out of line so that the hit path of each service type stays
-        // small in the instruction cache.
+        // Only the open-generic closing and the casts depend on the type; the
+        // rest of a miss is shared by every service to keep code size down.
         template <typename TService>
         [[gnu::noinline]] Arc<TService> ResolveUncached()
         {
             EnsureClosedSynced<TService>();
-            const ServiceDefinition* serviceDefinition =
-                FirstDefinition(GetServiceId<TService>());
-            if (!serviceDefinition)
-                FailUnregistered<TService>();
-
-            auto service = Instantiate<TService>(*serviceDefinition);
-            if (!service)
-                FailUnregistered<TService>();
-            return service;
+            return ArcCast<TService>(
+                ResolveRequired(ResolutionRequestFor<TService>()));
         }
 
         template <typename TService>
         [[gnu::noinline]] std::optional<Arc<TService>> TryResolveUncached()
         {
             EnsureClosedSynced<TService>();
-            const ServiceDefinition* serviceDefinition =
-                FirstDefinition(GetServiceId<TService>());
-            if (!serviceDefinition)
-                return std::nullopt;
-
-            auto service = TryInstantiate<TService>(*serviceDefinition);
+            auto service = TryResolve(ResolutionRequestFor<TService>());
             if (!service)
                 return std::nullopt;
-            return service;
+            return ArcCast<TService>(std::move(service));
         }
 
         // Returns only non-null instances, so every miss, including a factory
@@ -550,101 +548,26 @@ namespace SKIRNIR_NAMESPACE
             return instance && *instance ? instance : nullptr;
         }
 
-        // A Scoped service is not available from the root provider, which the
-        // non-throwing callers treat as a miss.
-        template <typename TService>
-        Arc<TService> TryInstantiate(const ServiceDefinition& serviceDefinition)
-        {
-            if (serviceDefinition.lifetime == LifeTime::Scoped && !mIsScoped)
-                return nullptr;
+        /// Throws if the service is missing or resolves to null.
+        Arc<void> ResolveRequired(const ResolutionRequest& request);
 
-            return Instantiate<TService>(serviceDefinition);
-        }
+        /// Returns null on a miss.
+        Arc<void> TryResolve(const ResolutionRequest& request);
 
-        template <typename TService>
-        Arc<TService> Instantiate(const ServiceDefinition& serviceDefinition)
-        {
-            switch (serviceDefinition.lifetime)
-            {
-                case LifeTime::Transient:
-                    return ArcCast<TService>(Construct<TService>(
-                        serviceDefinition, *mScopeCache));
-                case LifeTime::Singleton: {
-                    if constexpr (std::is_base_of_v<IApplication, TService>)
-                    {
-                        if (serviceDefinition.key.empty())
-                        {
-                            // The application is never cached; it is kept in
-                            // mApplication. Creation is still serialized so
-                            // the weak reference is written safely.
-                            std::lock_guard creation(
-                                mSingletonsCache->CreationMutex());
-                            auto service = Construct<TService>(
-                                serviceDefinition, *mSingletonsCache);
-                            mApplication = ArcCast<IApplication>(service);
-                            return ArcCast<TService>(std::move(service));
-                        }
-                    }
+        /// Returns null for a Scoped service requested from the root provider.
+        Arc<void> TryInstantiate(const ServiceDefinition& definition,
+                                 const ResolutionRequest& request);
 
-                    return GetOrCreate<TService>(serviceDefinition,
-                                                 *mSingletonsCache);
-                }
-                case LifeTime::Scoped: {
-                    if (!mIsScoped)
-                    {
-                        mLogger->LogFatal(
-                            "Unable to get 'Scoped' {} service into Root "
-                            "Service Provider. Create an scope first.",
-                            refl::type_name<TService>());
-                    }
+        Arc<void> Instantiate(const ServiceDefinition& definition,
+                              const ResolutionRequest& request);
 
-                    return GetOrCreate<TService>(serviceDefinition,
-                                                 *mScopeCache);
-                }
-            }
+        Arc<void> GetOrCreate(const ServiceDefinition& definition,
+                              const ResolutionRequest& request,
+                              InstanceCache&           cache);
 
-            return nullptr;
-        }
-
-        template <typename TService>
-        Arc<TService> GetOrCreate(const ServiceDefinition& serviceDefinition,
-                                  InstanceCache&           cache)
-        {
-            const auto create = [&] {
-                return Construct<TService>(serviceDefinition, cache);
-            };
-
-            // Distinct keys of one contract are distinct instances.
-            if (!serviceDefinition.key.empty())
-            {
-                return ArcCast<TService>(cache.GetOrCreate(
-                    KeyedServiceId { GetServiceId<TService>(),
-                                     serviceDefinition.key },
-                    create));
-            }
-
-            return ArcCast<TService>(
-                cache.GetOrCreate(GetServiceId<TService>(), create));
-        }
-
-        template <typename TService>
-        Arc<void> Construct(const ServiceDefinition& serviceDefinition,
-                            const InstanceCache&     cache)
-        {
-            if (detail::ResolutionFrame::IsUnderConstruction(&serviceDefinition,
-                                                             &cache))
-            {
-                mLogger->LogFatal(
-                    "Circular dependency detected between services: '{}' "
-                    "and '{}'",
-                    refl::type_name<TService>(),
-                    detail::InnermostResolutionFrame()->name);
-            }
-
-            detail::ResolutionFrame frame(&serviceDefinition, &cache,
-                                          refl::type_name<TService>());
-            return serviceDefinition.factory(*this);
-        }
+        Arc<void> Construct(const ServiceDefinition& definition,
+                            const ResolutionRequest& request,
+                            const InstanceCache&     cache);
 
         /**
          * @brief Closes the open generic behind @p TService once, if needed.
