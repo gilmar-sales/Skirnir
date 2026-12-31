@@ -1,6 +1,5 @@
 #pragma once
 
-
 #define SIMDJSON_STATIC_REFLECTION 1
 #include <simdjson.h>
 

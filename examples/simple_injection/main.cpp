@@ -97,8 +97,7 @@ namespace example
             auto end = std::chrono::high_resolution_clock::now();
 
             mLogger->LogWarning(
-                "Time to create {} repositories in scope: {}",
-                iterationCount,
+                "Time to create {} repositories in scope: {}", iterationCount,
                 std::chrono::duration_cast<std::chrono::milliseconds>(
                     end - begin));
 
@@ -111,8 +110,7 @@ namespace example
             end = std::chrono::high_resolution_clock::now();
 
             mLogger->LogInformation(
-                "Time to create {} singletons in root: {}",
-                iterationCount,
+                "Time to create {} singletons in root: {}", iterationCount,
                 std::chrono::duration_cast<std::chrono::milliseconds>(
                     end - begin));
 

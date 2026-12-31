@@ -1,7 +1,7 @@
 #include "Detail.hpp"
 
-#include "Skirnir/Logging/LogLevel.hpp"
 #include "Skirnir/Logging/Format.hpp"
+#include "Skirnir/Logging/LogLevel.hpp"
 
 #include <chrono>
 #include <cstring>
@@ -9,15 +9,15 @@
 #include <system_error>
 
 #ifdef _WIN32
-#  include <fcntl.h>
-#  include <io.h>
-#  include <sys/stat.h>
-#  include <windows.h>
+    #include <fcntl.h>
+    #include <io.h>
+    #include <sys/stat.h>
+    #include <windows.h>
 #else
-#  include <cerrno>
-#  include <fcntl.h>
-#  include <sys/stat.h>
-#  include <unistd.h>
+    #include <cerrno>
+    #include <fcntl.h>
+    #include <sys/stat.h>
+    #include <unistd.h>
 #endif
 
 namespace SKIRNIR_NAMESPACE::detail
@@ -86,8 +86,7 @@ namespace SKIRNIR_NAMESPACE::detail
                 case '\x1b':
                     out.append("\\x1b");
                     break;
-                default:
-                {
+                default: {
                     const auto u = static_cast<unsigned char>(c);
                     if (u < 0x20 || u == 0x7f)
                     {
@@ -118,25 +117,21 @@ namespace SKIRNIR_NAMESPACE::detail
                 (attrs & FILE_ATTRIBUTE_REPARSE_POINT) != 0)
             {
                 throw std::runtime_error(
-                    "Skirnir: log path is a reparse point: '" +
-                    path.string() + "'");
+                    "Skirnir: log path is a reparse point: '" + path.string() +
+                    "'");
             }
         }
         HANDLE h = ::CreateFileW(
-            path.c_str(),
-            FILE_APPEND_DATA,
-            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-            nullptr,
-            OPEN_ALWAYS,
-            FILE_ATTRIBUTE_NORMAL,
-            nullptr);
+            path.c_str(), FILE_APPEND_DATA,
+            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+            OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
         if (h == INVALID_HANDLE_VALUE)
         {
             throw std::runtime_error(
                 "Skirnir: failed to open log file '" + path.string() +
                 "': " + std::to_string(::GetLastError()));
         }
-        BY_HANDLE_FILE_INFORMATION info{};
+        BY_HANDLE_FILE_INFORMATION info {};
         if (!::GetFileInformationByHandle(h, &info))
         {
             ::CloseHandle(h);
@@ -153,8 +148,8 @@ namespace SKIRNIR_NAMESPACE::detail
                 "Skirnir: log path is not a regular file: '" + path.string() +
                 "'");
         }
-        const int fd = ::_open_osfhandle(reinterpret_cast<intptr_t>(h),
-                                         _O_APPEND | _O_BINARY);
+        const int fd = ::_open_osfhandle(
+            reinterpret_cast<intptr_t>(h), _O_APPEND | _O_BINARY);
         if (fd < 0)
         {
             ::CloseHandle(h);
@@ -175,9 +170,9 @@ namespace SKIRNIR_NAMESPACE::detail
         }
 #else
         int flags = O_WRONLY | O_APPEND | O_CREAT | O_CLOEXEC;
-#  ifdef O_NOFOLLOW
+    #ifdef O_NOFOLLOW
         flags |= O_NOFOLLOW;
-#  endif
+    #endif
         const int fd = ::open(path.c_str(), flags, 0640);
         if (fd < 0)
         {
@@ -211,8 +206,7 @@ namespace SKIRNIR_NAMESPACE::detail
         return r;
     }
 
-    void RotateLogFile(const std::filesystem::path& path,
-                       std::size_t                  maxFiles)
+    void RotateLogFile(const std::filesystem::path& path, std::size_t maxFiles)
     {
         if (maxFiles == 0)
             return;

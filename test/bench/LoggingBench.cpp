@@ -40,15 +40,16 @@ namespace
     template <typename SinkFactory>
     BenchResult Run(SinkFactory&& makeSink, int threads, int perThread)
     {
-        auto options = SKIRNIR_NAMESPACE::MakeArc<SKIRNIR_NAMESPACE::LoggerOptions>();
+        auto options =
+            SKIRNIR_NAMESPACE::MakeArc<SKIRNIR_NAMESPACE::LoggerOptions>();
         options->ClearSinks();
         options->AddSink(makeSink());
 
         SKIRNIR_NAMESPACE::Logger<BenchCategory> logger(options);
 
-        std::atomic<int> ready {0};
-        std::atomic<bool> go {false};
-        std::atomic<std::uint64_t> total {0};
+        std::atomic<int>           ready { 0 };
+        std::atomic<bool>          go { false };
+        std::atomic<std::uint64_t> total { 0 };
 
         std::vector<std::thread> ts;
         ts.reserve(threads);
@@ -83,9 +84,8 @@ namespace
         // the steady-state producer rate fairly.
         options->Sinks().front()->Flush();
 
-        const auto t1 = std::chrono::steady_clock::now();
-        const double seconds =
-            std::chrono::duration<double>(t1 - t0).count();
+        const auto   t1      = std::chrono::steady_clock::now();
+        const double seconds = std::chrono::duration<double>(t1 - t0).count();
 
         // Probe the drop counter if the sink exposes one.
         std::uint64_t dropped = 0;
@@ -95,23 +95,24 @@ namespace
             dropped = async->DroppedCount();
         }
 
-        return {total.load(), seconds, dropped};
+        return { total.load(), seconds, dropped };
     }
 } // namespace
 
 int main()
 {
-    constexpr int kThreads    = 14;
-    constexpr int kPerThread  = 200'000;
+    constexpr int kThreads   = 14;
+    constexpr int kPerThread = 200'000;
 
-    std::printf("LoggingBench: %d threads x %d records each\n",
-                kThreads, kPerThread);
+    std::printf("LoggingBench: %d threads x %d records each\n", kThreads,
+                kPerThread);
     std::printf("-----------------------------------------------\n");
 
     {
         auto r = Run(
             [] {
-                return SKIRNIR_NAMESPACE::MakeArc<SKIRNIR_NAMESPACE::ConsoleSink>();
+                return SKIRNIR_NAMESPACE::MakeArc<
+                    SKIRNIR_NAMESPACE::ConsoleSink>();
             },
             kThreads, kPerThread);
         const double rate = static_cast<double>(r.records) / r.seconds;
@@ -124,7 +125,8 @@ int main()
         auto r = Run(
             [] {
                 return SKIRNIR_NAMESPACE::MakeArc<SKIRNIR_NAMESPACE::AsyncSink>(
-                    SKIRNIR_NAMESPACE::MakeArc<SKIRNIR_NAMESPACE::ConsoleSink>(),
+                    SKIRNIR_NAMESPACE::MakeArc<
+                        SKIRNIR_NAMESPACE::ConsoleSink>(),
                     8192);
             },
             kThreads, kPerThread);
@@ -136,7 +138,10 @@ int main()
     }
     {
         auto r = Run(
-            [] { return SKIRNIR_NAMESPACE::MakeArc<SKIRNIR_NAMESPACE::NullSink>(); },
+            [] {
+                return SKIRNIR_NAMESPACE::MakeArc<
+                    SKIRNIR_NAMESPACE::NullSink>();
+            },
             kThreads, kPerThread);
         const double rate = static_cast<double>(r.records) / r.seconds;
         std::printf("[C] NullSink (no I/O)          : %10.0f rec/s   "

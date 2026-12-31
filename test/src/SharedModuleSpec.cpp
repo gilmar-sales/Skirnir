@@ -1,8 +1,8 @@
 #include <Skirnir/Skirnir.hpp>
 
-#include "gtest/gtest.h"
 #include "probe/ProbeApi.hpp"
 #include "probe/ProbeTypes.hpp"
+#include "gtest/gtest.h"
 
 #include <string>
 
@@ -20,7 +20,8 @@ namespace
     class ProbeApp : public skr::IApplication
     {
       public:
-        explicit ProbeApp(const skr::Arc<skr::ServiceProvider>& rootServiceProvider) :
+        explicit ProbeApp(
+            const skr::Arc<skr::ServiceProvider>& rootServiceProvider) :
             IApplication(rootServiceProvider)
         {
         }
@@ -33,8 +34,7 @@ TEST(SharedModuleSpec, RegisterTypeNameReturnsSameIdInBothModules)
 {
     const std::string name = "shared-module-spec.name";
 
-    EXPECT_EQ(skr::RegisterTypeName(name),
-              ProbeRegisterTypeName(name.c_str()));
+    EXPECT_EQ(skr::RegisterTypeName(name), ProbeRegisterTypeName(name.c_str()));
 }
 
 TEST(SharedModuleSpec, IdsAgreeWhenModulesRegisterNamesInDifferentOrder)
@@ -43,8 +43,10 @@ TEST(SharedModuleSpec, IdsAgreeWhenModulesRegisterNamesInDifferentOrder)
     // the same order can agree by accident. Here the executable registers
     // alpha before beta, and the module asks for beta first. Only one shared
     // registry gives both modules the same answer.
-    const skr::ServiceId alpha = skr::RegisterTypeName("shared-module-spec.alpha");
-    const skr::ServiceId beta  = skr::RegisterTypeName("shared-module-spec.beta");
+    const skr::ServiceId alpha =
+        skr::RegisterTypeName("shared-module-spec.alpha");
+    const skr::ServiceId beta =
+        skr::RegisterTypeName("shared-module-spec.beta");
     ASSERT_NE(alpha, beta);
 
     EXPECT_EQ(ProbeRegisterTypeName("shared-module-spec.beta"), beta);

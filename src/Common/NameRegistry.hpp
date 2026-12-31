@@ -23,7 +23,8 @@ namespace SKIRNIR_NAMESPACE::detail
         {
             std::lock_guard lock(mMutex);
 
-            const auto [it, inserted] = mIds.try_emplace(std::string(name), mNext);
+            const auto [it, inserted] =
+                mIds.try_emplace(std::string(name), mNext);
             if (inserted)
             {
                 ++mNext;

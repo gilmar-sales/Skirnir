@@ -7,8 +7,7 @@
 
 namespace SKIRNIR_NAMESPACE
 {
-    EnvironmentVariablesSource::EnvironmentVariablesSource(
-        std::string prefix) :
+    EnvironmentVariablesSource::EnvironmentVariablesSource(std::string prefix) :
         mPrefix(std::move(prefix))
     {
     }
@@ -23,8 +22,7 @@ namespace SKIRNIR_NAMESPACE
             key.reserve(name.size());
             for (size_t i = 0; i < name.size(); ++i)
             {
-                if (i + 1 < name.size() && name[i] == '_' &&
-                    name[i + 1] == '_')
+                if (i + 1 < name.size() && name[i] == '_' && name[i + 1] == '_')
                 {
                     key.push_back('.');
                     ++i;
@@ -47,7 +45,7 @@ namespace SKIRNIR_NAMESPACE
             mParser     = simdjson::dom::parser {};
             mElement    = detail::ParseOrThrow(
                 mParser, mSerialized, "environment variables source");
-            mDirty      = false;
+            mDirty = false;
         }
         return mElement;
     }

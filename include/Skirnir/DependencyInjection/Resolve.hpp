@@ -1,6 +1,5 @@
 #pragma once
 
-#include <set>
 #include <string_view>
 #include <type_traits>
 
@@ -22,10 +21,10 @@ namespace SKIRNIR_NAMESPACE
      *   @c ptr has been resolved through @c GetKeyedService using
      *   @c K.
      * - Otherwise, treats @c Arg as @c Arc<U> and returns a single
-     *   service via @c GetServiceImpl.
+     *   service via @c GetService.
      */
     template <typename Arg, typename ServiceProviderT>
-    auto Resolve(ServiceProviderT& sp, std::set<ServiceDescription>& desc)
+    auto Resolve(ServiceProviderT& sp)
     {
         if constexpr (is_vector_of_arc_v<Arg>)
         {
@@ -51,7 +50,7 @@ namespace SKIRNIR_NAMESPACE
         else
         {
             using U = typename Arg::element_type;
-            return sp.template GetServiceImpl<U>(desc);
+            return sp.template GetService<U>();
         }
     }
 } // namespace SKIRNIR_NAMESPACE

@@ -26,11 +26,12 @@ TEST(ExtensionIdSpec, ExtensionRegistrationDoesNotCreateGapsInServiceIds)
 {
     // Service ids are dense: the next new service name must get the id right
     // after the previous one, even with extensions registered in between.
-    const skr::ServiceId before = skr::RegisterTypeName("extension-spec.before");
+    const skr::ServiceId before =
+        skr::RegisterTypeName("extension-spec.before");
 
-    (void)skr::GetExtensionId<ExtensionN<10>>();
-    (void)skr::GetExtensionId<ExtensionN<11>>();
-    (void)skr::GetExtensionId<ExtensionN<12>>();
+    (void) skr::GetExtensionId<ExtensionN<10>>();
+    (void) skr::GetExtensionId<ExtensionN<11>>();
+    (void) skr::GetExtensionId<ExtensionN<12>>();
 
     EXPECT_EQ(skr::RegisterTypeName("extension-spec.after"), before + 1);
 }

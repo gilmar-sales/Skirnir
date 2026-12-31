@@ -1,6 +1,6 @@
+#include "Skirnir/Logging/LogSinks/FileSink.hpp"
 #include "Detail.hpp"
 #include "Skirnir/Logging/LogRecord.hpp"
-#include "Skirnir/Logging/LogSinks/FileSink.hpp"
 
 #include <atomic>
 #include <mutex>
@@ -18,11 +18,9 @@ namespace SKIRNIR_NAMESPACE
         OpenLocked();
     }
 
-    FileSink::FileSink(std::filesystem::path path,
-                       FileSinkOptions         options,
-                       bool                    autoFlush) :
-        mPath(std::move(path)),
-        mOptions([&] {
+    FileSink::FileSink(std::filesystem::path path, FileSinkOptions options,
+                       bool autoFlush) :
+        mPath(std::move(path)), mOptions([&] {
             FileSinkOptions o = options;
             if (o.maxBytes > 0 && o.maxFiles == 0)
                 o.maxFiles = 1; // sane default
@@ -53,7 +51,7 @@ namespace SKIRNIR_NAMESPACE
         // mMutex is intentionally not held here: the constructor runs
         // before any other thread can see the object, and Write() takes
         // mMutex before touching mFile.
-        auto opened = detail::OpenSecureLogFile(mPath);
+        auto opened  = detail::OpenSecureLogFile(mPath);
         mFile        = opened.file;
         mCurrentSize = opened.currentSize;
     }
@@ -91,8 +89,8 @@ namespace SKIRNIR_NAMESPACE
             try
             {
                 auto reopened = detail::OpenSecureLogFile(mPath);
-                mFile        = reopened.file;
-                mCurrentSize = reopened.currentSize;
+                mFile         = reopened.file;
+                mCurrentSize  = reopened.currentSize;
             }
             catch (...)
             {

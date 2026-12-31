@@ -10,8 +10,8 @@ namespace optional_test
     class ILogger
     {
       public:
-        virtual ~ILogger()                          = default;
-        virtual std::string Tag() const             = 0;
+        virtual ~ILogger()              = default;
+        virtual std::string Tag() const = 0;
     };
 
     class ConsoleLogger : public ILogger
@@ -28,7 +28,7 @@ namespace optional_test
         {
         }
 
-        bool HasLogger() const { return mLogger.has_value(); }
+        bool        HasLogger() const { return mLogger.has_value(); }
         std::string Tag() const
         {
             return mLogger.has_value() ? (*mLogger)->Tag() : "none";

@@ -1,5 +1,5 @@
-#include "Skirnir/Common/Arc.hpp"
 #include "Skirnir/Logging/LogScope.hpp"
+#include "Skirnir/Common/Arc.hpp"
 #include "Skirnir/Logging/Logger.hpp"
 
 namespace SKIRNIR_NAMESPACE

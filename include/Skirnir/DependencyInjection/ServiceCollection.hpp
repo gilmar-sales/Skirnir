@@ -304,9 +304,8 @@ namespace SKIRNIR_NAMESPACE
                 std::tuple_size_v<refl::first_ctor_params_tuple<TService>> > 0)
         ServiceCollection& AddScoped()
         {
-            service_registration::AddServiceWithConstructorArgs<TContract,
-                                                                TService>(
-                *mServiceDefinitionMap, LifeTime::Scoped);
+            service_registration::AddServiceWithConstructorArgs<
+                TContract, TService>(*mServiceDefinitionMap, LifeTime::Scoped);
 
             return *this;
         }
@@ -316,9 +315,8 @@ namespace SKIRNIR_NAMESPACE
                 std::tuple_size_v<refl::first_ctor_params_tuple<TService>> > 0)
         ServiceCollection& AddScoped()
         {
-            service_registration::AddServiceWithConstructorArgs<TService,
-                                                                TService>(
-                *mServiceDefinitionMap, LifeTime::Scoped);
+            service_registration::AddServiceWithConstructorArgs<
+                TService, TService>(*mServiceDefinitionMap, LifeTime::Scoped);
             return *this;
         }
 

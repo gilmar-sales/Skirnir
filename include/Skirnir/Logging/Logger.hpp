@@ -4,11 +4,12 @@
 
 #include "Skirnir/Common/Arc.hpp"
 #include "Skirnir/Common/Reflection.hpp"
+#include "Skirnir/Common/RwSpinLock.hpp"
+#include "Skirnir/Logging/Format.hpp"
 #include "Skirnir/Logging/LogLevel.hpp"
 #include "Skirnir/Logging/LogRecord.hpp"
-#include "Skirnir/Logging/LogSinks/ILogSink.hpp"
 #include "Skirnir/Logging/LogSinks/AsyncSink.hpp"
-#include "Skirnir/Logging/Format.hpp"
+#include "Skirnir/Logging/LogSinks/ILogSink.hpp"
 
 #include <atomic>
 #include <chrono>
@@ -168,19 +169,21 @@ namespace SKIRNIR_NAMESPACE
       private:
         void PublishSinks();
 
-        std::atomic<std::uint64_t>      mConfigVersion {0};
+        std::shared_ptr<const std::vector<Arc<ILogSink>>> SinkSnapshot() const;
+
+        std::atomic<std::uint64_t>      mConfigVersion { 0 };
         std::map<std::string, LogLevel> mLogLevels;
         mutable std::shared_mutex       mLogLevelsMutex;
         mutable std::mutex              mSinksMutex;
         std::vector<Arc<ILogSink>>      mSinks;
         std::once_flag                  mDefaultSinkFlag;
 
-        // Immutable snapshot of @c mSinks published under @c mSinksMutex.
-        // The hot path @c Dispatch() loads it via a single atomic read
-        // and never takes @c mSinksMutex, eliminating per-record lock
-        // contention and a vector copy on every log call.
+        // Immutable snapshot of @c mSinks, so that @c Dispatch() never takes
+        // @c mSinksMutex nor copies the vector. Replaced only with both
+        // mutexes held; @c mSnapshotLock guards the pointer itself.
         std::shared_ptr<const std::vector<Arc<ILogSink>>> mSinkSnapshot;
-        std::atomic<bool> mSinkSnapshotDirty {true};
+        mutable RwSpinLock                                mSnapshotLock;
+        std::atomic<bool> mSinkSnapshotDirty { true };
     };
 
     class ILogger
@@ -201,14 +204,16 @@ namespace SKIRNIR_NAMESPACE
         }
 
         template <typename... TArgs>
-        inline void LogTrace(detail::FormatString<TArgs...> fmt, TArgs&&... args)
+        inline void LogTrace(detail::FormatString<TArgs...> fmt,
+                             TArgs&&... args)
         {
             DispatchImpl(LogLevel::Trace, std::source_location::current(), fmt,
                          std::forward<TArgs>(args)...);
         }
 
         template <typename... TArgs>
-        inline void LogDebug(detail::FormatString<TArgs...> fmt, TArgs&&... args)
+        inline void LogDebug(detail::FormatString<TArgs...> fmt,
+                             TArgs&&... args)
         {
             DispatchImpl(LogLevel::Debug, std::source_location::current(), fmt,
                          std::forward<TArgs>(args)...);
@@ -231,14 +236,16 @@ namespace SKIRNIR_NAMESPACE
         }
 
         template <typename... TArgs>
-        inline void LogError(detail::FormatString<TArgs...> fmt, TArgs&&... args)
+        inline void LogError(detail::FormatString<TArgs...> fmt,
+                             TArgs&&... args)
         {
             DispatchImpl(LogLevel::Error, std::source_location::current(), fmt,
                          std::forward<TArgs>(args)...);
         }
 
         template <typename... TArgs>
-        inline void LogFatal(detail::FormatString<TArgs...> fmt, TArgs&&... args)
+        inline void LogFatal(detail::FormatString<TArgs...> fmt,
+                             TArgs&&... args)
         {
             DispatchImpl(LogLevel::Fatal, std::source_location::current(), fmt,
                          std::forward<TArgs>(args)...);
@@ -271,8 +278,7 @@ namespace SKIRNIR_NAMESPACE
         }
 
         template <typename... TArgs>
-        inline void DispatchImpl(LogLevel             lvl,
-                                 std::source_location loc,
+        inline void DispatchImpl(LogLevel lvl, std::source_location loc,
                                  detail::FormatString<TArgs...> fmt,
                                  TArgs&&... args)
         {
@@ -297,9 +303,9 @@ namespace SKIRNIR_NAMESPACE
             }
         }
 
-        mutable std::atomic<LogLevel>    mLogLevel;
-        mutable std::atomic<std::uint64_t> mConfigVersion {0};
-        Arc<LoggerOptions>               mLoggerOptions;
+        mutable std::atomic<LogLevel>      mLogLevel;
+        mutable std::atomic<std::uint64_t> mConfigVersion { 0 };
+        Arc<LoggerOptions>                 mLoggerOptions;
     };
 
 } // namespace SKIRNIR_NAMESPACE

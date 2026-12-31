@@ -87,6 +87,8 @@ install(DIRECTORY include/
 option(BUILD_SKIRNIR_EXAMPLES OFF CACHE)
 option(BUILD_SKIRNIR_TESTS OFF CACHE)
 option(BUILD_SKIRNIR_BENCH OFF CACHE)
+option(BUILD_SKIRNIR_BENCHMARKS "Build the Google Benchmark suite"
+        ${PROJECT_IS_TOP_LEVEL})
 
 if (${CMAKE_CURRENT_SOURCE_DIR} STREQUAL ${CMAKE_SOURCE_DIR})
     set(BUILD_SKIRNIR_EXAMPLES ON)
@@ -102,4 +104,8 @@ if (${BUILD_SKIRNIR_TESTS})
     enable_testing()
     set(SKIRNIR_BUILD_BENCH ${BUILD_SKIRNIR_BENCH} CACHE BOOL "" FORCE)
     add_subdirectory(test)
+endif ()
+
+if (BUILD_SKIRNIR_BENCHMARKS)
+    add_subdirectory(benchmarks)
 endif ()

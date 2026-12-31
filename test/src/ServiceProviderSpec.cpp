@@ -17,7 +17,8 @@ class TransientService
 class SimpleApp : public skr::IApplication
 {
   public:
-    explicit SimpleApp(const skr::Arc<skr::ServiceProvider>& rootServiceProvider) :
+    explicit SimpleApp(
+        const skr::Arc<skr::ServiceProvider>& rootServiceProvider) :
         IApplication(rootServiceProvider)
     {
     }
@@ -152,18 +153,18 @@ TEST_F(ServiceProviderSpec, PrintDiagnosticsContainsExpectedText)
 
 TEST_F(ServiceProviderSpec, TryGetReturnsNulloptForUnregistered)
 {
-    auto sp = skr::ServiceCollection()
-                  .AddSingleton<SingletonService>()
-                  .CreateServiceProvider();
+    auto sp     = skr::ServiceCollection()
+                      .AddSingleton<SingletonService>()
+                      .CreateServiceProvider();
     auto result = sp->TryGetService<NonExistentService>();
     EXPECT_FALSE(result.has_value());
 }
 
 TEST_F(ServiceProviderSpec, TryGetReturnsValueForRegistered)
 {
-    auto sp = skr::ServiceCollection()
-                  .AddSingleton<SingletonService>()
-                  .CreateServiceProvider();
+    auto sp     = skr::ServiceCollection()
+                      .AddSingleton<SingletonService>()
+                      .CreateServiceProvider();
     auto result = sp->TryGetService<SingletonService>();
     ASSERT_TRUE(result.has_value());
     EXPECT_EQ(*result, sp->GetService<SingletonService>());

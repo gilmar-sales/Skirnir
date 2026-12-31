@@ -1,6 +1,6 @@
+#include "Skirnir/Logging/LogSinks/AsyncSink.hpp"
 #include "Skirnir/Common/Arc.hpp"
 #include "Skirnir/Logging/LogRecord.hpp"
-#include "Skirnir/Logging/LogSinks/AsyncSink.hpp"
 
 #include <condition_variable>
 #include <mutex>
@@ -54,7 +54,7 @@ namespace SKIRNIR_NAMESPACE
     void AsyncSink::Flush()
     {
         std::unique_lock<std::mutex> lock(mMutex);
-        const std::uint64_t target = ++mFlushSeq;
+        const std::uint64_t          target = ++mFlushSeq;
         lock.unlock();
         mCv.notify_one();
         lock.lock();
@@ -72,8 +72,7 @@ namespace SKIRNIR_NAMESPACE
         {
             std::unique_lock<std::mutex> lock(mMutex);
             mCv.wait(lock, [this, &st] {
-                return mStopping || !mQueue.empty() ||
-                       mFlushSeq > mFlushedSeq;
+                return mStopping || !mQueue.empty() || mFlushSeq > mFlushedSeq;
             });
 
             if (!mQueue.empty())

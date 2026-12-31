@@ -16,9 +16,9 @@ namespace
 {
     using namespace std::chrono_literals;
 
-    skr::ServiceProvider* gProvider         = nullptr;
-    bool                  gOtherResolved    = false;
-    bool                  gScopeCreated     = false;
+    skr::ServiceProvider* gProvider      = nullptr;
+    bool                  gOtherResolved = false;
+    bool                  gScopeCreated  = false;
 
     class OtherService
     {
@@ -35,7 +35,8 @@ namespace
         {
             if (gProvider)
             {
-                gOtherResolved = gProvider->GetService<OtherService>() != nullptr;
+                gOtherResolved =
+                    gProvider->GetService<OtherService>() != nullptr;
             }
         }
     };
@@ -47,7 +48,8 @@ namespace
         {
             if (gProvider)
             {
-                gOtherResolved = gProvider->GetService<ScopedOther>() != nullptr;
+                gOtherResolved =
+                    gProvider->GetService<ScopedOther>() != nullptr;
             }
         }
     };
@@ -84,7 +86,7 @@ namespace
                 }
             }
         };
-    }
+    } // namespace keyed_reentrant
 
     class ReentrantSink final : public skr::ILogSink
     {
@@ -145,14 +147,14 @@ namespace
 
         void TearDown() override { gProvider = nullptr; }
     };
-}
+} // namespace
 
 TEST_F(ReentrancyGuard, RemoveSingletonAllowsDestructorToResolveService)
 {
-    auto sp = skr::ServiceCollection()
-                  .AddSingleton<OtherService>()
-                  .AddSingleton<SingletonDependent>()
-                  .CreateServiceProvider();
+    auto sp   = skr::ServiceCollection()
+                    .AddSingleton<OtherService>()
+                    .AddSingleton<SingletonDependent>()
+                    .CreateServiceProvider();
     gProvider = sp.get();
 
     ASSERT_NE(sp->GetService<SingletonDependent>(), nullptr);
@@ -188,9 +190,9 @@ TEST_F(ReentrancyGuard, RemoveScopedAllowsDestructorToResolveService)
 
 TEST_F(ReentrancyGuard, RemoveScopedAllowsDestructorToCreateScope)
 {
-    auto sp = skr::ServiceCollection()
-                  .AddScoped<ScopedCreatingScope>()
-                  .CreateServiceProvider();
+    auto sp   = skr::ServiceCollection()
+                    .AddScoped<ScopedCreatingScope>()
+                    .CreateServiceProvider();
     gProvider = sp.get();
 
     auto scope = sp->CreateServiceScope();
@@ -207,10 +209,10 @@ TEST_F(ReentrancyGuard, RemoveKeyedSingletonAllowsDestructorToResolveService)
 {
     using namespace keyed_reentrant;
 
-    auto sp = skr::ServiceCollection()
-                  .AddKeyedSingleton<KeyedOther, KeyedOther>(key)
-                  .AddKeyedSingleton<KeyedDependent, KeyedDependent>(key)
-                  .CreateServiceProvider();
+    auto sp   = skr::ServiceCollection()
+                    .AddKeyedSingleton<KeyedOther, KeyedOther>(key)
+                    .AddKeyedSingleton<KeyedDependent, KeyedDependent>(key)
+                    .CreateServiceProvider();
     gProvider = sp.get();
 
     ASSERT_NE(sp->GetKeyedService<KeyedDependent>(keyed_reentrant::key),

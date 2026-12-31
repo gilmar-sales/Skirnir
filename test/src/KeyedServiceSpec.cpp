@@ -9,9 +9,9 @@ namespace keyed_test
     class IHandler
     {
       public:
-        virtual ~IHandler()                  = default;
-        virtual std::string Handle() const   = 0;
-        virtual std::string Name() const     = 0;
+        virtual ~IHandler()                = default;
+        virtual std::string Handle() const = 0;
+        virtual std::string Name() const   = 0;
     };
 
     class AlphaHandler : public IHandler
@@ -111,9 +111,7 @@ TEST(KeyedServiceSpec, KeyedInjectionResolvesThroughCtorWrapper)
     class Consumer
     {
       public:
-        explicit Consumer(skr::Keyed<IHandler, keyAlpha> k) : mHandler(k.ptr)
-        {
-        }
+        explicit Consumer(skr::Keyed<IHandler, keyAlpha> k) : mHandler(k.ptr) {}
         std::string Name() const { return mHandler->Name(); }
 
       private:

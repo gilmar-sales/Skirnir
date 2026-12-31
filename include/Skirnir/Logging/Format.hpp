@@ -6,11 +6,11 @@
 #include <utility>
 
 #ifdef SKIRNIR_USE_FMT
-#  include <fmt/chrono.h>
-#  include <fmt/format.h>
+    #include <fmt/chrono.h>
+    #include <fmt/format.h>
 #else
-#  include <format>
-#  include <print>
+    #include <format>
+    #include <print>
 #endif
 
 namespace SKIRNIR_NAMESPACE::detail
@@ -20,8 +20,7 @@ namespace SKIRNIR_NAMESPACE::detail
     using FormatString = fmt::format_string<TArgs...>;
 
     template <typename... TArgs>
-    inline std::string
-    Format(fmt::format_string<TArgs...> fmt, TArgs&&... args)
+    inline std::string Format(fmt::format_string<TArgs...> fmt, TArgs&&... args)
     {
         return fmt::format(std::move(fmt), std::forward<TArgs>(args)...);
     }
@@ -30,8 +29,7 @@ namespace SKIRNIR_NAMESPACE::detail
     using FormatString = std::format_string<TArgs...>;
 
     template <typename... TArgs>
-    inline std::string
-    Format(std::format_string<TArgs...> fmt, TArgs&&... args)
+    inline std::string Format(std::format_string<TArgs...> fmt, TArgs&&... args)
     {
         return std::format(std::move(fmt), std::forward<TArgs>(args)...);
     }

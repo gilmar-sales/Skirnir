@@ -13,10 +13,8 @@ namespace SKIRNIR_NAMESPACE
     class ILogSink
     {
       public:
-        virtual ~ILogSink() = default;
+        virtual ~ILogSink()                         = default;
         virtual void Write(const LogRecord& record) = 0;
-        virtual void Flush()
-        {
-        }
+        virtual void Flush() {}
     };
 } // namespace SKIRNIR_NAMESPACE

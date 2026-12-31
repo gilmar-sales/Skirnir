@@ -15,9 +15,9 @@ namespace SKIRNIR_NAMESPACE
         {
             mSerialized = BuildJson();
             mParser     = simdjson::dom::parser {};
-            mElement    = detail::ParseOrThrow(
-                mParser, mSerialized, "in-memory source");
-            mDirty      = false;
+            mElement =
+                detail::ParseOrThrow(mParser, mSerialized, "in-memory source");
+            mDirty = false;
         }
         return mElement;
     }

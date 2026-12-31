@@ -1,5 +1,5 @@
-#include "Skirnir/Common/Arc.hpp"
 #include "Skirnir/Configuration/ConfigurationBuilder.hpp"
+#include "Skirnir/Common/Arc.hpp"
 
 #include "Skirnir/Configuration/ConfigurationOptions.hpp"
 #include "Skirnir/Configuration/EnvironmentVariablesSource.hpp"
@@ -21,8 +21,8 @@ namespace SKIRNIR_NAMESPACE
     ConfigurationBuilder& ConfigurationBuilder::AddJsonString(
         std::string_view json)
     {
-        mSources.push_back(MakeArc<JsonStringSource>(
-            std::string(json.data(), json.size())));
+        mSources.push_back(
+            MakeArc<JsonStringSource>(std::string(json.data(), json.size())));
         return *this;
     }
 
@@ -54,8 +54,8 @@ namespace SKIRNIR_NAMESPACE
         // Merge all sources into a single intermediate object tree. Sources
         // must stay alive for the duration of this merge so the underlying
         // parsers do not go out from under us.
-        auto merged = skr::MakeArc<detail::JsonValue>(
-            detail::JsonValue::FromObject());
+        auto merged =
+            skr::MakeArc<detail::JsonValue>(detail::JsonValue::FromObject());
         for (auto& source : mSources)
         {
             simdjson::dom::element root = source->Load();
@@ -71,8 +71,8 @@ namespace SKIRNIR_NAMESPACE
         detail::Serialize(merged, json, true);
 
         auto parser = std::make_unique<simdjson::dom::parser>();
-        auto rootEl = detail::ParseOrThrow(
-            *parser, json, "merged configuration");
+        auto rootEl =
+            detail::ParseOrThrow(*parser, json, "merged configuration");
         return MakeArc<ConfigurationOptions>(std::move(parser), rootEl);
     }
 } // namespace SKIRNIR_NAMESPACE

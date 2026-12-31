@@ -1,28 +1,20 @@
-#include "Skirnir/Common/Arc.hpp"
 #include "Skirnir/DependencyInjection/ServiceScope.hpp"
+#include "Skirnir/Common/Arc.hpp"
 #include "Skirnir/DependencyInjection/ServiceProvider.hpp"
 
 namespace SKIRNIR_NAMESPACE
 {
 
     ServiceScope::ServiceScope(
-        const Arc<ServiceDefinitionMap>& serviceDefinitionMap,
-        const Arc<ServicesCache>&        singletonsCache,
-        const Arc<KeyedServicesCache>&   keyedSingletonsCache,
-        const Arc<ScopeCacheRegistry>&   scopeCacheRegistry,
-        const Arc<ServicesCache>&        scopeCache) :
-        mServiceDefinitionMap(serviceDefinitionMap),
-        mSingletonsCache(singletonsCache), mScopeCache(scopeCache),
-        mKeyedSingletonsCache(keyedSingletonsCache),
-        mScopeCacheRegistry(scopeCacheRegistry)
+        const Arc<ServiceDefinitionMap>&    serviceDefinitionMap,
+        const Arc<InstanceCache>&           singletonsCache,
+        const Arc<ScopeCacheRegistry>&      scopeCacheRegistry,
+        const Arc<InstanceCache>&           scopeCache,
+        const Arc<Logger<ServiceProvider>>& logger) :
+        mServiceProvider(MakeArc<ServiceProvider>(
+            serviceDefinitionMap, singletonsCache, scopeCache,
+            scopeCacheRegistry, true, logger))
     {
-        mServiceProvider = MakeArc<ServiceProvider>(
-            mServiceDefinitionMap,
-            mSingletonsCache,
-            mScopeCache,
-            mKeyedSingletonsCache,
-            mScopeCacheRegistry,
-            true);
     }
 
 } // namespace SKIRNIR_NAMESPACE

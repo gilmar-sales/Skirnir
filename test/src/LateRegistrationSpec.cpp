@@ -81,7 +81,7 @@ TEST(LateRegistrationSpec, AddTransientProducesDistinctInstances)
 
 TEST(LateRegistrationSpec, AddScopedVisibleInExistingScope)
 {
-    auto sp = skr::ServiceCollection().CreateServiceProvider();
+    auto sp    = skr::ServiceCollection().CreateServiceProvider();
     auto scope = sp->CreateServiceScope();
 
     sp->AddScoped<ScopedToken>();

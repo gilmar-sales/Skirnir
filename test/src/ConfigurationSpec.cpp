@@ -5,7 +5,7 @@
 #include <Skirnir/Logging/Logger.hpp>
 
 #if !defined(_WIN32) && !defined(_POSIX_C_SOURCE)
-#define _POSIX_C_SOURCE 200809L
+    #define _POSIX_C_SOURCE 200809L
 #endif
 
 #include <cstdlib>
@@ -189,9 +189,7 @@ namespace
 TEST(ConfigurationSpec, EnvironmentVariables_ReadsKeyWithoutPrefix)
 {
     ScopedEnv env("SKR_TEST_FOO", "bar");
-    auto      config = skr::ConfigurationBuilder()
-                        .AddEnvironmentVariables()
-                        .Build();
+    auto config = skr::ConfigurationBuilder().AddEnvironmentVariables().Build();
     EXPECT_EQ(config->GetString("SKR_TEST_FOO"), "bar");
 }
 
@@ -199,17 +197,18 @@ TEST(ConfigurationSpec, EnvironmentVariables_HonorsPrefix_StripsIt)
 {
     ScopedEnv env("SKR_TEST_PREFIX_HOST", "localhost");
     auto      config = skr::ConfigurationBuilder()
-                        .AddEnvironmentVariables("SKR_TEST_PREFIX_")
-                        .Build();
+                           .AddEnvironmentVariables("SKR_TEST_PREFIX_")
+                           .Build();
     EXPECT_EQ(config->GetString("HOST"), "localhost");
 }
 
-TEST(ConfigurationSpec, EnvironmentVariables_DoubleUnderscoreBecomesNestedSection)
+TEST(ConfigurationSpec,
+     EnvironmentVariables_DoubleUnderscoreBecomesNestedSection)
 {
     ScopedEnv env("SKR_TEST_PREFIX_DB__PORT", "5432");
     auto      config = skr::ConfigurationBuilder()
-                        .AddEnvironmentVariables("SKR_TEST_PREFIX_")
-                        .Build();
+                           .AddEnvironmentVariables("SKR_TEST_PREFIX_")
+                           .Build();
     EXPECT_EQ(config->GetInt("DB.PORT"), 5432);
     auto db = config->GetSection("DB");
     ASSERT_TRUE(db);
@@ -221,9 +220,7 @@ TEST(ConfigurationSpec, EnvironmentVariables_CoercesBooleansAndNumbers)
     ScopedEnv b("SKR_TEST_BOOL", "true");
     ScopedEnv i("SKR_TEST_INT", "42");
     ScopedEnv d("SKR_TEST_DBL", "1.5");
-    auto      config = skr::ConfigurationBuilder()
-                        .AddEnvironmentVariables()
-                        .Build();
+    auto config = skr::ConfigurationBuilder().AddEnvironmentVariables().Build();
     EXPECT_TRUE(config->GetBool("SKR_TEST_BOOL"));
     EXPECT_EQ(config->GetInt("SKR_TEST_INT"), 42);
     EXPECT_DOUBLE_EQ(config->GetDouble("SKR_TEST_DBL"), 1.5);
@@ -232,9 +229,7 @@ TEST(ConfigurationSpec, EnvironmentVariables_CoercesBooleansAndNumbers)
 TEST(ConfigurationSpec, EnvironmentVariables_NonParseableValueStaysString)
 {
     ScopedEnv s("SKR_TEST_STR", "hello world");
-    auto      config = skr::ConfigurationBuilder()
-                        .AddEnvironmentVariables()
-                        .Build();
+    auto config = skr::ConfigurationBuilder().AddEnvironmentVariables().Build();
     EXPECT_EQ(config->GetString("SKR_TEST_STR"), "hello world");
 }
 
@@ -243,8 +238,8 @@ TEST(ConfigurationSpec, EnvironmentVariables_IgnoresVariablesOutsidePrefix)
     ScopedEnv other("SKR_TEST_OTHER", "x");
     ScopedEnv inside("SKR_TEST_PREFIX_KEPT", "y");
     auto      config = skr::ConfigurationBuilder()
-                        .AddEnvironmentVariables("SKR_TEST_PREFIX_")
-                        .Build();
+                           .AddEnvironmentVariables("SKR_TEST_PREFIX_")
+                           .Build();
     EXPECT_FALSE(config->HasKey("SKR_TEST_OTHER"));
     EXPECT_FALSE(config->HasKey("OTHER"));
     EXPECT_EQ(config->GetString("KEPT"), "y");
@@ -253,11 +248,10 @@ TEST(ConfigurationSpec, EnvironmentVariables_IgnoresVariablesOutsidePrefix)
 TEST(ConfigurationSpec, EnvironmentVariables_MergesWithOtherSources)
 {
     ScopedEnv env("SKR_TEST_PREFIX_b", "2");
-    auto      config =
-        skr::ConfigurationBuilder()
-            .AddJsonString(R"({"a": 1})")
-            .AddEnvironmentVariables("SKR_TEST_PREFIX_")
-            .Build();
+    auto      config = skr::ConfigurationBuilder()
+                           .AddJsonString(R"({"a": 1})")
+                           .AddEnvironmentVariables("SKR_TEST_PREFIX_")
+                           .Build();
     EXPECT_EQ(config->GetInt("a"), 1);
     EXPECT_EQ(config->GetInt("b"), 2);
 }
@@ -266,18 +260,18 @@ TEST(ConfigurationSpec, EnvironmentVariables_EmptySegmentsInKeyAreSkipped)
 {
     ScopedEnv env("SKR_TEST_PREFIX___FOO", "value");
     auto      config = skr::ConfigurationBuilder()
-                        .AddEnvironmentVariables("SKR_TEST_PREFIX_")
-                        .Build();
+                           .AddEnvironmentVariables("SKR_TEST_PREFIX_")
+                           .Build();
     EXPECT_EQ(config->GetString("FOO"), "value");
 }
 
 TEST(ConfigurationSpec, InMemorySource_EmptySegmentsInKeyAreSkipped)
 {
-    auto config = skr::ConfigurationBuilder()
-                      .AddInMemory({{".foo.bar", "x"},
-                                    {"a..b", "y"},
-                                    {"trail.", "z"}})
-                      .Build();
+    auto config =
+        skr::ConfigurationBuilder()
+            .AddInMemory(
+                { { ".foo.bar", "x" }, { "a..b", "y" }, { "trail.", "z" } })
+            .Build();
     EXPECT_EQ(config->GetString("foo.bar"), "x");
     EXPECT_EQ(config->GetString("a.b"), "y");
 }
