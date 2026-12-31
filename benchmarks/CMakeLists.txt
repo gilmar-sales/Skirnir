@@ -13,6 +13,8 @@ FetchContent_MakeAvailable(google-benchmark)
 
 add_executable(SkirnirBenchmarks
         GetServiceBenchmark.cpp
+        KeyedAndMultiBenchmark.cpp
+        ScopeBenchmark.cpp
         GetServiceScalingBenchmark.cpp)
 
 target_link_libraries(SkirnirBenchmarks
