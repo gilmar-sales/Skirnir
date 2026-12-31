@@ -37,12 +37,11 @@ namespace SKIRNIR_NAMESPACE
 
     Arc<ServiceScope> ServiceProvider::CreateServiceScope() const
     {
-        auto scopeCache = MakeArc<ServicesCache>();
+        auto scopeCache = MakeArc<InstanceCache>();
         mScopeCacheRegistry->Track(scopeCache);
 
         return MakeArc<ServiceScope>(mServiceDefinitionMap,
                                      mSingletonsCache,
-                                     mKeyedSingletonsCache,
                                      mScopeCacheRegistry,
                                      scopeCache);
     };
@@ -84,10 +83,9 @@ namespace SKIRNIR_NAMESPACE
                 {
                     // We can't call the template GetService from here
                     // (non-template method). Instead, we attempt to
-                    // construct by invoking the factory with an empty
-                    // description set; missing transitive deps will throw.
-                    std::set<ServiceDescription> desc;
-                    def.factory(*this, desc);
+                    // construct by invoking the factory; missing transitive
+                    // deps will throw.
+                    def.factory(*this);
                 }
                 catch (const std::exception& e)
                 {

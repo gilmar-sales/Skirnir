@@ -17,15 +17,13 @@ namespace SKIRNIR_NAMESPACE
          *
          * @param serviceDefinitionMap Map of service definitions
          * @param singletonsCache      Cache for singleton instances
-         * @param keyedSingletonsCache Shared keyed-singleton cache
          * @param scopeCacheRegistry   Registry of live scoped caches
          * @param scopeCache           This scope's instance cache
          */
         ServiceScope(const Arc<ServiceDefinitionMap>& serviceDefinitionMap,
-                     const Arc<ServicesCache>&        singletonsCache,
-                     const Arc<KeyedServicesCache>&   keyedSingletonsCache,
+                     const Arc<InstanceCache>&        singletonsCache,
                      const Arc<ScopeCacheRegistry>&   scopeCacheRegistry,
-                     const Arc<ServicesCache>&        scopeCache);
+                     const Arc<InstanceCache>&        scopeCache);
 
         /**
          * @brief Gets the ServiceProvider for this scope.
@@ -40,9 +38,8 @@ namespace SKIRNIR_NAMESPACE
       private:
         Arc<skr::ServiceProvider> mServiceProvider;
         Arc<ServiceDefinitionMap> mServiceDefinitionMap;
-        Arc<ServicesCache>        mSingletonsCache;
-        Arc<ServicesCache>        mScopeCache;
-        Arc<KeyedServicesCache>   mKeyedSingletonsCache;
+        Arc<InstanceCache>        mSingletonsCache;
+        Arc<InstanceCache>        mScopeCache;
         Arc<ScopeCacheRegistry>   mScopeCacheRegistry;
     };
 

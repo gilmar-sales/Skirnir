@@ -2,13 +2,13 @@
 
 #include <functional>
 #include <map>
-#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "Skirnir/Common/Arc.hpp"
 #include "Skirnir/Common/LifeTime.hpp"
+#include "Skirnir/DependencyInjection/PublishedTable.hpp"
 #include "Skirnir/DependencyInjection/ServiceCache.hpp"
 #include "Skirnir/DependencyInjection/ServiceId.hpp"
 
@@ -20,35 +20,9 @@ namespace SKIRNIR_NAMESPACE
 
     using ServiceFactory = std::function<Arc<void>(ServiceProvider&)>;
 
-    struct ServiceDescription
-    {
-        ServiceId        id;
-        std::string_view name;
-
-        bool operator<(const ServiceDescription& other) const
-        {
-            return id < other.id;
-        }
-
-        bool operator==(const ServiceDescription& other) const
-        {
-            return id == other.id;
-        }
-
-        bool operator!=(const ServiceDescription& other) const
-        {
-            return id != other.id;
-        }
-    };
-
-    using InternalServiceFactory = std::function<Arc<void>(
-        ServiceProvider&, std::set<ServiceDescription>&)>;
-
     struct ServiceDefinition
     {
-        std::function<Arc<void>(
-            ServiceProvider&, std::set<ServiceDescription>&)>
-                               factory  = nullptr;
+        ServiceFactory         factory  = nullptr;
         LifeTime               lifetime = LifeTime::Transient;
         std::string            key;
         std::vector<ServiceId> ctorDeps;
@@ -57,6 +31,11 @@ namespace SKIRNIR_NAMESPACE
 
     /// Registrations, guarded for concurrent resolution. See
     /// @ref Guarded.
-    using ServiceDefinitionMap =
-        Guarded<std::multimap<ServiceId, ServiceDefinition>>;
+    struct ServiceDefinitionMap
+        : Guarded<std::multimap<ServiceId, ServiceDefinition>>
+    {
+        /// The first definition of each id that has been resolved. A later
+        /// @c Add* never changes which one is first.
+        mutable PublishedTable<ServiceDefinition> firstDefinitions;
+    };
 } // namespace SKIRNIR_NAMESPACE

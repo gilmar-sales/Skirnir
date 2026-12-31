@@ -358,12 +358,32 @@ namespace SKIRNIR_NAMESPACE
             }
             return result;
         }
+
+        static Arc<TDest> cast(Arc<TSource>&& source) noexcept
+        {
+            Arc<TDest> result;
+            if (source.mCtrl)
+            {
+                result.mPtr  = static_cast<TDest*>(source.mPtr);
+                result.mCtrl = source.mCtrl;
+                source.mPtr  = nullptr;
+                source.mCtrl = nullptr;
+            }
+            return result;
+        }
     };
 
     template <typename TDest, typename TSource>
     inline Arc<TDest> ArcCast(const Arc<TSource>& source) noexcept
     {
         return ArcCastAccess<TDest, TSource>::cast(source);
+    }
+
+    /// Casts by taking over the reference, without touching the count.
+    template <typename TDest, typename TSource>
+    inline Arc<TDest> ArcCast(Arc<TSource>&& source) noexcept
+    {
+        return ArcCastAccess<TDest, TSource>::cast(std::move(source));
     }
 
     template <typename T>

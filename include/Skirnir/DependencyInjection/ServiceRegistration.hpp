@@ -1,6 +1,5 @@
 #pragma once
 
-#include <set>
 #include <string>
 #include <tuple>
 #include <type_traits>
@@ -21,16 +20,10 @@ namespace SKIRNIR_NAMESPACE::service_registration
 {
     template <typename TService, typename... Args>
         requires(std::is_constructible_v<TService, Args...>)
-    InternalServiceFactory CreateServiceFactory(std::tuple<Args...>)
+    ServiceFactory CreateServiceFactory(std::tuple<Args...>)
     {
-        return [](ServiceProvider&              serviceProvider,
-                  std::set<ServiceDescription>& servicesDescriptions) {
-            servicesDescriptions.erase(ServiceDescription {
-                .id   = GetServiceId<TService>(),
-                .name = refl::type_name<TService>() });
-
-            return MakeArc<TService>(
-                Resolve<Args>(serviceProvider, servicesDescriptions)...);
+        return [](ServiceProvider& serviceProvider) -> Arc<void> {
+            return MakeArc<TService>(Resolve<Args>(serviceProvider)...);
         };
     }
 
@@ -107,10 +100,9 @@ namespace SKIRNIR_NAMESPACE::service_registration
                     std::string key)
     {
         map.insert({ GetServiceId<TContract>(),
-                     { .factory =
-                           [](ServiceProvider&, std::set<ServiceDescription>&) {
-                               return MakeArc<TService>();
-                           },
+                     { .factory = [](ServiceProvider&) -> Arc<void> {
+                           return MakeArc<TService>();
+                       },
                        .lifetime = lifeTime,
                        .key      = std::move(key) } });
     }
@@ -138,20 +130,10 @@ namespace SKIRNIR_NAMESPACE::service_registration
                                const ServiceFactory& factory,
                                std::string           key)
     {
-        map.insert(
-            { GetServiceId<TContract>(),
-              { .factory =
-                    [newFactory = factory](
-                        ServiceProvider&              serviceProvider,
-                        std::set<ServiceDescription>& servicesDescriptions) {
-                        servicesDescriptions.erase(ServiceDescription {
-                            .id   = GetServiceId<TContract>(),
-                            .name = refl::type_name<TContract>() });
-
-                        return newFactory(serviceProvider);
-                    },
-                .lifetime = lifeTime,
-                .key      = std::move(key) } });
+        map.insert({ GetServiceId<TContract>(),
+                     { .factory  = factory,
+                       .lifetime = lifeTime,
+                       .key      = std::move(key) } });
     }
 
     template <typename TContract, typename TService>
@@ -162,19 +144,14 @@ namespace SKIRNIR_NAMESPACE::service_registration
     {
         map.insert(
             { GetServiceId<TContract>(),
-              { .factory =
-                    [instance = std::move(instance)](
-                        ServiceProvider&,
-                        std::set<ServiceDescription>& servicesDescriptions) {
-                        servicesDescriptions.erase(ServiceDescription {
-                            .id   = GetServiceId<TContract>(),
-                            .name = refl::type_name<TContract>() });
-
-                        return instance;
-                    },
+              { .factory = [instance = std::move(instance)](
+                               ServiceProvider&) -> Arc<void> {
+                    return instance;
+                },
                 .lifetime = lifeTime,
                 .key      = std::move(key) } });
     }
+
     // ----- Open generics ------------------------------------------------
 
     /**
