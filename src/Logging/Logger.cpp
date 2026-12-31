@@ -9,6 +9,7 @@
 #include <cstring>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -56,70 +57,64 @@ namespace SKIRNIR_NAMESPACE
         if (!config)
             return;
 
-        // Default log level
+        // Everything is read and parsed before any option is touched, so an
+        // invalid level leaves the current configuration as it was.
+        std::optional<LogLevel> defaultLevel;
         if (auto level = config->GetString(path); !level.empty())
         {
-            logLevel = ParseLogLevel(level);
+            defaultLevel = ParseLogLevel(level);
         }
 
         // Async-sink options live under "logging.async.*" — the default
         // path is "logging.logLevel.default" so the parent is "logging".
         // We tolerate arbitrary paths by deriving the parent of @p path.
+        std::string_view parent = path;
+        if (const auto dot = parent.rfind('.'); dot != std::string_view::npos)
+            parent = parent.substr(0, dot);
+
+        const std::string enabledKey = std::string(parent) + ".async.enabled";
+        const std::string capacityKey =
+            std::string(parent) + ".async.queueCapacity";
+
+        std::optional<std::size_t> capacity;
+        if (config->HasKey(capacityKey))
         {
-            std::string_view parent = path;
-            const auto       dot    = parent.rfind('.');
-            if (dot != std::string_view::npos)
-                parent = parent.substr(0, dot);
-
-            const std::string asyncEnabledKey =
-                std::string(parent) + ".async.enabled";
-            const std::string asyncCapacityKey =
-                std::string(parent) + ".async.queueCapacity";
-
-            if (config->HasKey(asyncEnabledKey))
-            {
-                asyncEnabled = config->GetBool(asyncEnabledKey, asyncEnabled);
-            }
-            if (config->HasKey(asyncCapacityKey))
-            {
-                const auto v = config->GetInt(
-                    asyncCapacityKey, static_cast<int64_t>(asyncQueueCapacity));
-                if (v > 0)
-                {
-                    asyncQueueCapacity = static_cast<std::size_t>(v);
-                }
-            }
+            if (const auto value = config->GetInt(capacityKey, 0); value > 0)
+                capacity = static_cast<std::size_t>(value);
         }
 
         // Namespace-specific levels live in the same object that holds the
         // default key, so locate the parent section and iterate its members.
-        auto dot = path.rfind('.');
-        if (dot == std::string_view::npos)
-            return;
-
-        std::string_view sectionPath = path.substr(0, dot);
-        std::string_view defaultKey  = path.substr(dot + 1);
-
-        // Collect the entries first while holding only a shared lock on the
-        // map (ForEachMember reads from the configuration, not the map), and
-        // then publish them under an exclusive lock in one shot. This keeps
-        // the writer out of any hot read path on GetLogLevelFor<T>.
         std::vector<std::pair<std::string, LogLevel>> additions;
-        config->ForEachMember(sectionPath, [&](std::string_view       key,
-                                               simdjson::dom::element value) {
-            if (key == defaultKey)
-                return;
-            if (!value.is_string())
-                return;
-            std::string_view sv;
-            if (value.get_string().get(sv) != simdjson::SUCCESS)
-                return;
-            additions.emplace_back(std::string(key), ParseLogLevel(sv));
-        });
+        if (const auto dot = path.rfind('.'); dot != std::string_view::npos)
+        {
+            const std::string_view defaultKey = path.substr(dot + 1);
 
-        if (!additions.empty())
+            config->ForEachMember(
+                path.substr(0, dot),
+                [&](std::string_view key, simdjson::dom::element value) {
+                    if (key == defaultKey || !value.is_string())
+                        return;
+                    std::string_view level;
+                    if (value.get_string().get(level) != simdjson::SUCCESS)
+                        return;
+                    additions.emplace_back(
+                        std::string(key), ParseLogLevel(level));
+                });
+        }
+
+        {
+            std::lock_guard<std::mutex> lock(mSinksMutex);
+            // Read under the lock because an unreadable value keeps the
+            // current one.
+            if (config->HasKey(enabledKey))
+                asyncEnabled = config->GetBool(enabledKey, asyncEnabled);
+            asyncQueueCapacity = capacity.value_or(asyncQueueCapacity);
+        }
+
         {
             std::unique_lock<std::shared_mutex> lock(mLogLevelsMutex);
+            logLevel = defaultLevel.value_or(logLevel);
             for (auto& [key, level] : additions)
             {
                 mLogLevels[std::move(key)] = level;
@@ -131,11 +126,22 @@ namespace SKIRNIR_NAMESPACE
 
     void LoggerOptions::PublishSinks()
     {
-        // Called with @c mSinksMutex held. Builds an immutable copy of
-        // @c mSinks and atomically publishes it for the hot read path.
-        auto snap = std::make_shared<const std::vector<Arc<ILogSink>>>(mSinks);
-        mSinkSnapshot = std::move(snap);
+        // Called with @c mSinksMutex held. The previous snapshot is released
+        // after @c mSnapshotLock, so no sink is destroyed under it.
+        std::shared_ptr<const std::vector<Arc<ILogSink>>> snapshot =
+            std::make_shared<const std::vector<Arc<ILogSink>>>(mSinks);
+        {
+            std::unique_lock write(mSnapshotLock);
+            mSinkSnapshot.swap(snapshot);
+        }
         mSinkSnapshotDirty.store(false, std::memory_order_release);
+    }
+
+    std::shared_ptr<const std::vector<Arc<ILogSink>>> LoggerOptions::
+        SinkSnapshot() const
+    {
+        std::shared_lock read(mSnapshotLock);
+        return mSinkSnapshot;
     }
 
     void LoggerOptions::Dispatch(const LogRecord& record)
@@ -165,17 +171,13 @@ namespace SKIRNIR_NAMESPACE
             // the moment of the check. Fall through to load the snapshot.
         }
 
-        // Hot path: single atomic load, no lock, no vector copy.
-        auto snap = mSinkSnapshot;
+        auto snap = SinkSnapshot();
         if (!snap)
         {
             std::lock_guard<std::mutex> lock(mSinksMutex);
-            snap = mSinkSnapshot;
-            if (!snap)
-            {
+            if (!mSinkSnapshot)
                 PublishSinks();
-                snap = mSinkSnapshot;
-            }
+            snap = mSinkSnapshot;
         }
 
         for (const auto& sink : *snap)

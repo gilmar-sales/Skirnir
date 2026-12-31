@@ -4,6 +4,7 @@
 
 #include "Skirnir/Common/Arc.hpp"
 #include "Skirnir/Common/Reflection.hpp"
+#include "Skirnir/Common/RwSpinLock.hpp"
 #include "Skirnir/Logging/Format.hpp"
 #include "Skirnir/Logging/LogLevel.hpp"
 #include "Skirnir/Logging/LogRecord.hpp"
@@ -168,6 +169,8 @@ namespace SKIRNIR_NAMESPACE
       private:
         void PublishSinks();
 
+        std::shared_ptr<const std::vector<Arc<ILogSink>>> SinkSnapshot() const;
+
         std::atomic<std::uint64_t>      mConfigVersion { 0 };
         std::map<std::string, LogLevel> mLogLevels;
         mutable std::shared_mutex       mLogLevelsMutex;
@@ -175,11 +178,11 @@ namespace SKIRNIR_NAMESPACE
         std::vector<Arc<ILogSink>>      mSinks;
         std::once_flag                  mDefaultSinkFlag;
 
-        // Immutable snapshot of @c mSinks published under @c mSinksMutex.
-        // The hot path @c Dispatch() loads it via a single atomic read
-        // and never takes @c mSinksMutex, eliminating per-record lock
-        // contention and a vector copy on every log call.
+        // Immutable snapshot of @c mSinks, so that @c Dispatch() never takes
+        // @c mSinksMutex nor copies the vector. Replaced only with both
+        // mutexes held; @c mSnapshotLock guards the pointer itself.
         std::shared_ptr<const std::vector<Arc<ILogSink>>> mSinkSnapshot;
+        mutable RwSpinLock                                mSnapshotLock;
         std::atomic<bool> mSinkSnapshotDirty { true };
     };
 
