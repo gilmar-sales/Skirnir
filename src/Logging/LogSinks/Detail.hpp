@@ -15,7 +15,8 @@ namespace SKIRNIR_NAMESPACE::detail
 
     std::string SanitizeForLog(std::string_view s, bool preserveTabs = false);
 
-    /** Formats a log timestamp without empty chrono-specs / locale streaming. */
+    /** Formats a log timestamp without empty chrono-specs / locale streaming.
+     */
     std::string FormatTimestamp(std::chrono::system_clock::time_point tp);
 
     struct LogFileOpenResult
@@ -44,6 +45,5 @@ namespace SKIRNIR_NAMESPACE::detail
      *  calling. `maxFiles` is the total number of rotated copies to
      *  keep; if 0, the function does nothing.
      */
-    void RotateLogFile(const std::filesystem::path& path,
-                       std::size_t                  maxFiles);
-}
+    void RotateLogFile(const std::filesystem::path& path, std::size_t maxFiles);
+} // namespace SKIRNIR_NAMESPACE::detail

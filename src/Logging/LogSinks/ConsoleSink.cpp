@@ -1,7 +1,7 @@
-#include "Detail.hpp"
-#include "Skirnir/Logging/LogRecord.hpp"
 #include "Skirnir/Logging/LogSinks/ConsoleSink.hpp"
+#include "Detail.hpp"
 #include "Skirnir/Logging/Format.hpp"
+#include "Skirnir/Logging/LogRecord.hpp"
 
 #include <mutex>
 #include <string>
@@ -13,10 +13,9 @@ namespace SKIRNIR_NAMESPACE
     void ConsoleSink::Write(const LogRecord& r)
     {
         const std::string prefix =
-            detail::Format("[{}] {} '{}': ",
-                        detail::LevelName(r.level),
-                        detail::FormatTimestamp(r.timestamp),
-                        detail::SanitizeForLog(r.category, true));
+            detail::Format("[{}] {} '{}': ", detail::LevelName(r.level),
+                           detail::FormatTimestamp(r.timestamp),
+                           detail::SanitizeForLog(r.category, true));
 
         std::string scopesStr;
         if (!r.scopes.empty())

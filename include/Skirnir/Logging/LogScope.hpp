@@ -33,10 +33,7 @@ namespace SKIRNIR_NAMESPACE
         LogScope(LogScope&&)                 = delete;
         LogScope& operator=(LogScope&&)      = delete;
 
-        const std::string& Name() const noexcept
-        {
-            return mName;
-        }
+        const std::string& Name() const noexcept { return mName; }
 
       private:
         WeakArc<LoggerOptions> mOptions;

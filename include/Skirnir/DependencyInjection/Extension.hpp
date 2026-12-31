@@ -1,7 +1,7 @@
 #pragma once
 
-#include "Skirnir/Common/Namespace.hpp"
 #include "Skirnir/Common/Arc.hpp"
+#include "Skirnir/Common/Namespace.hpp"
 #include "Skirnir/DependencyInjection/ServiceCollection.hpp"
 #include "Skirnir/DependencyInjection/ServiceId.hpp"
 #include "Skirnir/Export.hpp"

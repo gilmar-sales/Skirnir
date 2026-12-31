@@ -92,8 +92,7 @@ namespace SKIRNIR_NAMESPACE
 
             template for (constexpr auto member : std::define_static_array(
                               std::meta::nonstatic_data_members_of(
-                                  ^^T,
-                                  std::meta::access_context::current())))
+                                  ^^T, std::meta::access_context::current())))
             {
                 constexpr auto name = std::meta::identifier_of(member);
                 if constexpr (name.size() > 0)

@@ -16,9 +16,7 @@ namespace SKIRNIR_NAMESPACE
         {
             mContent = detail::ReadFileOrThrow(mPath, mMaxSize);
             mElement = detail::ParseOrThrow(
-                mParser,
-                mContent,
-                "config file '" + mPath.string() + "'");
+                mParser, mContent, "config file '" + mPath.string() + "'");
             mLoaded = true;
         }
         return mElement;

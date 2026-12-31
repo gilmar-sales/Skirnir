@@ -59,18 +59,14 @@ namespace SKIRNIR_NAMESPACE
     {
       public:
         explicit FileSink(std::filesystem::path path, bool autoFlush = true);
-        FileSink(std::filesystem::path path,
-                 FileSinkOptions         options,
-                 bool                    autoFlush = true);
+        FileSink(std::filesystem::path path, FileSinkOptions options,
+                 bool autoFlush = true);
         ~FileSink() override;
 
         void Write(const LogRecord& record) override;
         void Flush() override;
 
-        const std::filesystem::path& Path() const noexcept
-        {
-            return mPath;
-        }
+        const std::filesystem::path& Path() const noexcept { return mPath; }
 
         std::uint64_t DroppedCount() const noexcept
         {
@@ -89,6 +85,6 @@ namespace SKIRNIR_NAMESPACE
         std::size_t                mCurrentSize = 0;
         std::mutex                 mMutex;
         bool                       mAutoFlush;
-        std::atomic<std::uint64_t> mDropped {0};
+        std::atomic<std::uint64_t> mDropped { 0 };
     };
 } // namespace SKIRNIR_NAMESPACE

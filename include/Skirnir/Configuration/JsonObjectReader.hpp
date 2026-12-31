@@ -156,8 +156,7 @@ namespace SKIRNIR_NAMESPACE
 
             template for (constexpr auto member : std::define_static_array(
                               std::meta::nonstatic_data_members_of(
-                                  ^^U,
-                                  std::meta::access_context::current())))
+                                  ^^U, std::meta::access_context::current())))
             {
                 nestedReader.TryGet(std::meta::identifier_of(member),
                                     nested.[:member:]);

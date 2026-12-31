@@ -38,15 +38,15 @@ namespace SKIRNIR_NAMESPACE
       private:
         void WorkerLoop(std::stop_token st);
 
-        Arc<ILogSink>            mInner;
-        std::mutex               mMutex;
-        std::condition_variable  mCv;
-        std::deque<LogRecord>    mQueue;
-        std::size_t              mCapacity;
-        std::jthread             mWorker;
-        bool                     mStopping   = false;
-        std::uint64_t            mFlushSeq   = 0;
-        std::uint64_t            mFlushedSeq = 0;
-        std::atomic<std::uint64_t> mDropped {0};
+        Arc<ILogSink>              mInner;
+        std::mutex                 mMutex;
+        std::condition_variable    mCv;
+        std::deque<LogRecord>      mQueue;
+        std::size_t                mCapacity;
+        std::jthread               mWorker;
+        bool                       mStopping   = false;
+        std::uint64_t              mFlushSeq   = 0;
+        std::uint64_t              mFlushedSeq = 0;
+        std::atomic<std::uint64_t> mDropped { 0 };
     };
 } // namespace SKIRNIR_NAMESPACE

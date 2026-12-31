@@ -1,5 +1,5 @@
-#include "Skirnir/Common/Arc.hpp"
 #include "Skirnir/DependencyInjection/ServiceScope.hpp"
+#include "Skirnir/Common/Arc.hpp"
 #include "Skirnir/DependencyInjection/ServiceProvider.hpp"
 
 namespace SKIRNIR_NAMESPACE
@@ -14,12 +14,9 @@ namespace SKIRNIR_NAMESPACE
         mSingletonsCache(singletonsCache), mScopeCache(scopeCache),
         mScopeCacheRegistry(scopeCacheRegistry)
     {
-        mServiceProvider = MakeArc<ServiceProvider>(
-            mServiceDefinitionMap,
-            mSingletonsCache,
-            mScopeCache,
-            mScopeCacheRegistry,
-            true);
+        mServiceProvider =
+            MakeArc<ServiceProvider>(mServiceDefinitionMap, mSingletonsCache,
+                                     mScopeCache, mScopeCacheRegistry, true);
     }
 
 } // namespace SKIRNIR_NAMESPACE

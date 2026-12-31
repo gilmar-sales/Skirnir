@@ -115,8 +115,8 @@ namespace
 
     void ServiceCounts(benchmark::Benchmark* configured)
     {
-        configured->RangeMultiplier(4)->Range(kHotServiceCount,
-                                              kMaxServiceCount);
+        configured->RangeMultiplier(4)->Range(
+            kHotServiceCount, kMaxServiceCount);
     }
 
     BENCHMARK_CAPTURE(GetServiceByServiceCount, SingletonAll,

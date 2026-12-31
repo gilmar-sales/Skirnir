@@ -125,8 +125,7 @@ namespace SKIRNIR_NAMESPACE
             Arc<void> created = create();
 
             std::unique_lock write(mMutex);
-            const auto       entry =
-                map.try_emplace(key, std::move(created)).first;
+            const auto entry = map.try_emplace(key, std::move(created)).first;
             if constexpr (std::is_same_v<TKey, ServiceId>)
                 mPublished.Publish(key, &entry->second);
             return entry->second;
@@ -159,14 +158,15 @@ namespace SKIRNIR_NAMESPACE
             std::vector<Arc<InstanceCache>> live;
             {
                 std::lock_guard lock(mutex);
-                std::erase_if(caches, [&live](const WeakArc<InstanceCache>& weak) {
-                    if (auto cache = weak.lock())
-                    {
-                        live.push_back(std::move(cache));
-                        return false;
-                    }
-                    return true;
-                });
+                std::erase_if(
+                    caches, [&live](const WeakArc<InstanceCache>& weak) {
+                        if (auto cache = weak.lock())
+                        {
+                            live.push_back(std::move(cache));
+                            return false;
+                        }
+                        return true;
+                    });
             }
 
             for (auto& cache : live)

@@ -7,7 +7,8 @@ class SingletonService
     SingletonService(int test) {}
 };
 
-enum Size {
+enum Size
+{
     Small,
     Medium,
     Large,

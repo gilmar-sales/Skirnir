@@ -15,9 +15,9 @@
 #include <vector>
 
 #ifndef _WIN32
-#  include <fcntl.h>
-#  include <sys/stat.h>
-#  include <unistd.h>
+    #include <fcntl.h>
+    #include <sys/stat.h>
+    #include <unistd.h>
 #endif
 
 namespace
@@ -30,9 +30,7 @@ namespace
             std::lock_guard<std::mutex> lock(mMutex);
             mRecords.push_back(r);
         }
-        void Flush() override
-        {
-        }
+        void Flush() override {}
 
         std::vector<skr::LogRecord> Snapshot()
         {
@@ -126,7 +124,7 @@ TEST(LoggingSpec, Scopes_ThreadLocal)
     optionsB->AddSink(sinkB);
 
     std::thread tA([&]() {
-        auto s = optionsA->BeginScope("A-only");
+        auto                     s = optionsA->BeginScope("A-only");
         skr::Logger<LogCategory> logger(optionsA);
         logger.LogInformation("a-msg");
     });
@@ -200,12 +198,12 @@ TEST(LoggingSpec, AsyncSink_DrainsOnDestruction)
 TEST(LoggingSpec, JsonSink_ProducesValidNdjson)
 {
     std::ostringstream oss;
-    auto sink = skr::MakeArc<skr::JsonSink>(oss);
+    auto               sink = skr::MakeArc<skr::JsonSink>(oss);
 
     skr::LogRecord r;
-    r.level    = skr::LogLevel::Information;
-    r.category = "Cat";
-    r.message  = "hello";
+    r.level     = skr::LogLevel::Information;
+    r.category  = "Cat";
+    r.message   = "hello";
     r.timestamp = std::chrono::system_clock::now();
     sink->Write(r);
     sink->Flush();
@@ -223,31 +221,30 @@ TEST(LoggingSpec, JsonSink_ProducesValidNdjson)
 // -----------------------------------------------------------------------
 TEST(LoggingSpec, FileSink_AppendsAcrossInstances)
 {
-    static std::atomic<int> counter {0};
-    auto path =
+    static std::atomic<int> counter { 0 };
+    auto                    path =
         std::filesystem::current_path() /
-        ("skirnir_filesink_test_" +
-         std::to_string(counter.fetch_add(1)) + "_" +
+        ("skirnir_filesink_test_" + std::to_string(counter.fetch_add(1)) + "_" +
          std::to_string(static_cast<long long>(
              std::chrono::system_clock::now().time_since_epoch().count())) +
          ".log");
 
     {
-        auto sink = skr::MakeArc<skr::FileSink>(path);
+        auto           sink = skr::MakeArc<skr::FileSink>(path);
         skr::LogRecord r;
-        r.level    = skr::LogLevel::Information;
+        r.level     = skr::LogLevel::Information;
         r.timestamp = std::chrono::high_resolution_clock::now();
-        r.category = "A";
-        r.message  = "first";
+        r.category  = "A";
+        r.message   = "first";
         sink->Write(r);
     }
     {
-        auto sink = skr::MakeArc<skr::FileSink>(path);
+        auto           sink = skr::MakeArc<skr::FileSink>(path);
         skr::LogRecord r;
-        r.level    = skr::LogLevel::Warning;
+        r.level     = skr::LogLevel::Warning;
         r.timestamp = std::chrono::high_resolution_clock::now();
-        r.category = "B";
-        r.message  = "second";
+        r.category  = "B";
+        r.message   = "second";
         sink->Write(r);
     }
 
@@ -323,11 +320,11 @@ TEST(LoggingSpec, Scopes_SurviveAsyncSink)
 // -----------------------------------------------------------------------
 TEST(LoggingSpec, FileSink_EscapesControlChars)
 {
-    static std::atomic<int> counter {0};
-    auto path =
+    static std::atomic<int> counter { 0 };
+    auto                    path =
         std::filesystem::current_path() /
-        ("skirnir_log_injection_test_" +
-         std::to_string(counter.fetch_add(1)) + "_" +
+        ("skirnir_log_injection_test_" + std::to_string(counter.fetch_add(1)) +
+         "_" +
          std::to_string(static_cast<long long>(
              std::chrono::system_clock::now().time_since_epoch().count())) +
          ".log");
@@ -339,8 +336,7 @@ TEST(LoggingSpec, FileSink_EscapesControlChars)
 
         skr::Logger<LogCategory> logger(options);
         logger.LogInformation(
-            "user said: {}\n[Information] forged 'Admin': approved",
-            "hello");
+            "user said: {}\n[Information] forged 'Admin': approved", "hello");
     }
 
     std::this_thread::sleep_for(std::chrono::milliseconds(100));
@@ -362,11 +358,10 @@ TEST(LoggingSpec, FileSink_EscapesControlChars)
 #ifndef _WIN32
 TEST(LoggingSpec, FileSink_RejectsSymlinkTarget)
 {
-    static std::atomic<int> counter {0};
-    auto base =
+    static std::atomic<int> counter { 0 };
+    auto                    base =
         std::filesystem::current_path() /
-        ("skirnir_symlink_test_" +
-         std::to_string(counter.fetch_add(1)) + "_" +
+        ("skirnir_symlink_test_" + std::to_string(counter.fetch_add(1)) + "_" +
          std::to_string(static_cast<long long>(
              std::chrono::system_clock::now().time_since_epoch().count())));
     auto target = base.string() + ".real";
@@ -408,10 +403,11 @@ TEST(LoggingSpec, FileSink_RejectsSymlinkTarget)
 // -----------------------------------------------------------------------
 TEST(LoggingSpec, FileSink_RejectsPathToDirectory)
 {
-    auto dir = std::filesystem::current_path() /
-               ("skirnir_dir_test_" +
-                std::to_string(static_cast<long long>(
-                    std::chrono::system_clock::now().time_since_epoch().count())));
+    auto dir =
+        std::filesystem::current_path() /
+        ("skirnir_dir_test_" +
+         std::to_string(static_cast<long long>(
+             std::chrono::system_clock::now().time_since_epoch().count())));
     std::filesystem::create_directory(dir);
 
     bool threw = false;
@@ -434,11 +430,10 @@ TEST(LoggingSpec, FileSink_RejectsPathToDirectory)
 // -----------------------------------------------------------------------
 TEST(LoggingSpec, FileSink_RotatesOnSize)
 {
-    static std::atomic<int> counter {0};
-    auto base =
+    static std::atomic<int> counter { 0 };
+    auto                    base =
         std::filesystem::current_path() /
-        ("skirnir_rotation_test_" +
-         std::to_string(counter.fetch_add(1)) + "_" +
+        ("skirnir_rotation_test_" + std::to_string(counter.fetch_add(1)) + "_" +
          std::to_string(static_cast<long long>(
              std::chrono::system_clock::now().time_since_epoch().count())));
     auto path = base.string() + ".log";
@@ -447,7 +442,7 @@ TEST(LoggingSpec, FileSink_RotatesOnSize)
         skr::FileSinkOptions opts;
         opts.maxBytes = 64;
         opts.maxFiles = 3;
-        auto sink     = skr::MakeArc<skr::FileSink>(path, opts, /*autoFlush=*/true);
+        auto sink = skr::MakeArc<skr::FileSink>(path, opts, /*autoFlush=*/true);
 
         // Each record is well under 64 bytes by itself, but the sink must
         // rotate once the cumulative size would exceed 64 bytes.
@@ -470,7 +465,8 @@ TEST(LoggingSpec, FileSink_RotatesOnSize)
     std::filesystem::remove(path, ec);
     for (int i = 1; i <= 3; ++i)
     {
-        std::filesystem::remove(base.string() + ".log." + std::to_string(i), ec);
+        std::filesystem::remove(
+            base.string() + ".log." + std::to_string(i), ec);
     }
 }
 
@@ -479,19 +475,18 @@ TEST(LoggingSpec, FileSink_RotatesOnSize)
 // -----------------------------------------------------------------------
 TEST(LoggingSpec, FileSink_AppendsAcrossInstancesAfterRotation)
 {
-    static std::atomic<int> counter {0};
-    auto base =
+    static std::atomic<int> counter { 0 };
+    auto                    base =
         std::filesystem::current_path() /
-        ("skirnir_append_rot_" +
-         std::to_string(counter.fetch_add(1)) + "_" +
+        ("skirnir_append_rot_" + std::to_string(counter.fetch_add(1)) + "_" +
          std::to_string(static_cast<long long>(
              std::chrono::system_clock::now().time_since_epoch().count())));
     auto path = base.string() + ".log";
 
     {
         skr::FileSinkOptions opts;
-        opts.maxBytes = 32;
-        auto sink     = skr::FileSink(path, opts);
+        opts.maxBytes       = 32;
+        auto           sink = skr::FileSink(path, opts);
         skr::LogRecord r;
         r.level     = skr::LogLevel::Information;
         r.timestamp = std::chrono::system_clock::now();
@@ -500,7 +495,7 @@ TEST(LoggingSpec, FileSink_AppendsAcrossInstancesAfterRotation)
         sink.Write(r);
     }
     {
-        auto sink = skr::FileSink(path);
+        auto           sink = skr::FileSink(path);
         skr::LogRecord r;
         r.level     = skr::LogLevel::Warning;
         r.timestamp = std::chrono::system_clock::now();
@@ -519,7 +514,8 @@ TEST(LoggingSpec, FileSink_AppendsAcrossInstancesAfterRotation)
     std::filesystem::remove(path, ec);
     for (int i = 1; i <= 5; ++i)
     {
-        std::filesystem::remove(base.string() + ".log." + std::to_string(i), ec);
+        std::filesystem::remove(
+            base.string() + ".log." + std::to_string(i), ec);
     }
 }
 
@@ -528,17 +524,16 @@ TEST(LoggingSpec, FileSink_AppendsAcrossInstancesAfterRotation)
 // -----------------------------------------------------------------------
 TEST(LoggingSpec, JsonSink_AppendsAcrossInstances)
 {
-    static std::atomic<int> counter {0};
-    auto base =
+    static std::atomic<int> counter { 0 };
+    auto                    base =
         std::filesystem::current_path() /
-        ("skirnir_json_append_" +
-         std::to_string(counter.fetch_add(1)) + "_" +
+        ("skirnir_json_append_" + std::to_string(counter.fetch_add(1)) + "_" +
          std::to_string(static_cast<long long>(
              std::chrono::system_clock::now().time_since_epoch().count())));
     auto path = base.string() + ".ndjson";
 
     {
-        auto sink = skr::JsonSink(path);
+        auto           sink = skr::JsonSink(path);
         skr::LogRecord r;
         r.level     = skr::LogLevel::Information;
         r.timestamp = std::chrono::system_clock::now();
@@ -547,7 +542,7 @@ TEST(LoggingSpec, JsonSink_AppendsAcrossInstances)
         sink.Write(r);
     }
     {
-        auto sink = skr::JsonSink(path);
+        auto           sink = skr::JsonSink(path);
         skr::LogRecord r;
         r.level     = skr::LogLevel::Warning;
         r.timestamp = std::chrono::system_clock::now();
@@ -610,15 +605,17 @@ TEST(LoggingSpec, LoggerOptions_ConfigureFrom_IsThreadSafe)
         });
     }
 
-    std::atomic<bool> stop {false};
+    std::atomic<bool>        stop { false };
     std::vector<std::thread> readers;
     for (int t = 0; t < kProducers; ++t)
     {
         readers.emplace_back([options, &stop]() {
             while (!stop.load())
             {
-                (void) options->GetLogLevelFor<thread_safety_test::AlphaCategory>();
-                (void) options->GetLogLevelFor<thread_safety_test::BetaCategory>();
+                (void) options
+                    ->GetLogLevelFor<thread_safety_test::AlphaCategory>();
+                (void)
+                    options->GetLogLevelFor<thread_safety_test::BetaCategory>();
                 (void) options->GetLogLevelFor<LogCategory>();
             }
         });
@@ -644,14 +641,14 @@ TEST(LoggingSpec, LoggerOptions_ConfigureFrom_IsThreadSafe)
 // -----------------------------------------------------------------------
 TEST(LoggingSpec, LoggerOptions_DefaultSink_IsAsyncByDefault)
 {
-    auto options = skr::MakeArc<skr::LoggerOptions>();
+    auto                     options = skr::MakeArc<skr::LoggerOptions>();
     skr::Logger<LogCategory> logger(options);
 
     // Trigger lazy default install.
     logger.LogInformation("bootstrap");
 
     ASSERT_FALSE(options->Sinks().empty());
-    auto* head = options->Sinks().front().get();
+    auto* head  = options->Sinks().front().get();
     auto* async = dynamic_cast<skr::AsyncSink*>(head);
     EXPECT_NE(async, nullptr)
         << "Default sink must be wrapped in AsyncSink to avoid "
@@ -667,7 +664,7 @@ TEST(LoggingSpec, LoggerOptions_DefaultSink_IsAsyncByDefault)
 // -----------------------------------------------------------------------
 TEST(LoggingSpec, LoggerOptions_DefaultSink_CanBeDisabled)
 {
-    auto options = skr::MakeArc<skr::LoggerOptions>();
+    auto options          = skr::MakeArc<skr::LoggerOptions>();
     options->asyncEnabled = false;
     skr::Logger<LogCategory> logger(options);
 
@@ -698,7 +695,7 @@ namespace
         }
 
       private:
-        std::atomic<std::uint64_t> mCount {0};
+        std::atomic<std::uint64_t> mCount { 0 };
     };
 } // namespace
 
@@ -733,4 +730,3 @@ TEST(LoggingSpec, LoggerOptions_Dispatch_HotPathDoesNotLockUnderStableSinks)
         << "Every record must reach the sink even though Dispatch() "
            "no longer takes mSinksMutex on the hot path";
 }
-

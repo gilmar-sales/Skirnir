@@ -38,8 +38,7 @@ namespace SKIRNIR_NAMESPACE::detail
     struct JsonValue
     {
         std::variant<std::monostate, bool, int64_t, double, std::string,
-                     Arc<JsonObject>,
-                     Arc<JsonArray>>
+                     Arc<JsonObject>, Arc<JsonArray>>
             data;
 
         static JsonValue Null() { return JsonValue { std::monostate {} }; }
@@ -67,25 +66,18 @@ namespace SKIRNIR_NAMESPACE::detail
 
         bool IsObject() const
         {
-            return std::holds_alternative<Arc<JsonObject>>(
-                data);
+            return std::holds_alternative<Arc<JsonObject>>(data);
         }
         bool IsArray() const
         {
             return std::holds_alternative<Arc<JsonArray>>(data);
         }
-        JsonObject& AsObject()
-        {
-            return *std::get<Arc<JsonObject>>(data);
-        }
+        JsonObject& AsObject() { return *std::get<Arc<JsonObject>>(data); }
         const JsonObject& AsObject() const
         {
             return *std::get<Arc<JsonObject>>(data);
         }
-        JsonArray& AsArray()
-        {
-            return *std::get<Arc<JsonArray>>(data);
-        }
+        JsonArray&       AsArray() { return *std::get<Arc<JsonArray>>(data); }
         const JsonArray& AsArray() const
         {
             return *std::get<Arc<JsonArray>>(data);
@@ -127,8 +119,7 @@ namespace SKIRNIR_NAMESPACE::detail
                 double v;
                 if (el.get_double().get(v) != simdjson::SUCCESS)
                     return MakeNull();
-                return skr::MakeArc<JsonValue>(
-                    JsonValue::FromDouble(v));
+                return skr::MakeArc<JsonValue>(JsonValue::FromDouble(v));
             }
             case simdjson::dom::element_type::STRING: {
                 std::string_view sv;
@@ -138,8 +129,7 @@ namespace SKIRNIR_NAMESPACE::detail
                     JsonValue::FromString(std::string(sv)));
             }
             case simdjson::dom::element_type::ARRAY: {
-                auto arr =
-                    skr::MakeArc<JsonValue>(JsonValue::FromArray());
+                auto arr = skr::MakeArc<JsonValue>(JsonValue::FromArray());
                 for (auto item : el.get_array())
                 {
                     arr->AsArray().push_back(Convert(item));
@@ -147,8 +137,7 @@ namespace SKIRNIR_NAMESPACE::detail
                 return arr;
             }
             case simdjson::dom::element_type::OBJECT: {
-                auto obj =
-                    skr::MakeArc<JsonValue>(JsonValue::FromObject());
+                auto obj = skr::MakeArc<JsonValue>(JsonValue::FromObject());
                 for (auto kv : el.get_object())
                 {
                     std::string_view k              = kv.key;
@@ -163,8 +152,7 @@ namespace SKIRNIR_NAMESPACE::detail
     // Recursively merge @p src into @p dst, with @p src overriding
     // @p dst on key conflicts (object keys recurse; everything else
     // replaces wholesale).
-    inline void MergeInto(
-        Arc<JsonValue> dst, Arc<JsonValue> src)
+    inline void MergeInto(Arc<JsonValue> dst, Arc<JsonValue> src)
     {
         if (!src || !dst)
             return;
@@ -233,8 +221,7 @@ namespace SKIRNIR_NAMESPACE::detail
         out.push_back('"');
     }
 
-    inline void Serialize(const Arc<JsonValue>& v,
-                          std::string&                       out,
+    inline void Serialize(const Arc<JsonValue>& v, std::string& out,
                           bool wrapRootInObject = false)
     {
         if (!v)
@@ -410,7 +397,7 @@ namespace SKIRNIR_NAMESPACE::detail
     }
 
     inline std::string SanitizeForError(std::string_view s,
-                                        std::size_t       maxLen = 256)
+                                        std::size_t      maxLen = 256)
     {
         std::string out;
         out.reserve(std::min(s.size(), maxLen) + 8);
@@ -445,32 +432,29 @@ namespace SKIRNIR_NAMESPACE::detail
         {
             throw std::runtime_error(
                 "Skirnir: failed to parse " + SanitizeForError(what) +
-                " as JSON (" + simdjson::error_message(result.error()) +
-                ")");
+                " as JSON (" + simdjson::error_message(result.error()) + ")");
         }
         return result.value();
     }
 
     inline std::string ReadFileOrThrow(const std::filesystem::path& path,
-                                      std::int64_t                  maxSize)
+                                       std::int64_t                 maxSize)
     {
         const std::string safePath = SanitizeForError(path.string());
         if (maxSize >= 0)
         {
             std::error_code ec;
-            auto status = std::filesystem::status(path, ec);
+            auto            status = std::filesystem::status(path, ec);
             if (!ec && !std::filesystem::is_regular_file(status))
             {
-                throw std::runtime_error(
-                    "Skirnir: config file '" + safePath +
-                    "' is not a regular file");
+                throw std::runtime_error("Skirnir: config file '" + safePath +
+                                         "' is not a regular file");
             }
             auto size = std::filesystem::file_size(path, ec);
             if (!ec && size > static_cast<std::uintmax_t>(maxSize))
             {
-                throw std::runtime_error(
-                    "Skirnir: config file '" + safePath +
-                    "' exceeds maximum allowed size");
+                throw std::runtime_error("Skirnir: config file '" + safePath +
+                                         "' exceeds maximum allowed size");
             }
         }
         std::ifstream file(path, std::ios::binary);
@@ -487,21 +471,19 @@ namespace SKIRNIR_NAMESPACE::detail
         }
 
         constexpr std::size_t kChunk = 64 * 1024;
-        std::string          buffer;
+        std::string           buffer;
         buffer.reserve(kChunk);
-        char                 chunk[kChunk];
+        char chunk[kChunk];
         while (file)
         {
             file.read(chunk, static_cast<std::streamsize>(kChunk));
             auto got = static_cast<std::size_t>(file.gcount());
             if (got == 0)
                 break;
-            if (buffer.size() + got >
-                static_cast<std::size_t>(maxSize) + 1)
+            if (buffer.size() + got > static_cast<std::size_t>(maxSize) + 1)
             {
-                throw std::runtime_error(
-                    "Skirnir: config file '" + safePath +
-                    "' exceeds maximum allowed size");
+                throw std::runtime_error("Skirnir: config file '" + safePath +
+                                         "' exceeds maximum allowed size");
             }
             buffer.append(chunk, got);
         }
@@ -522,8 +504,8 @@ namespace SKIRNIR_NAMESPACE::detail
         auto root = makeVal(JsonValue::FromObject());
         for (const auto& [k, v] : flat)
         {
-            Arc<JsonValue> cursor = root;
-            std::string_view           key    = k;
+            Arc<JsonValue>   cursor = root;
+            std::string_view key    = k;
             while (true)
             {
                 auto dot = key.find('.');
@@ -532,11 +514,9 @@ namespace SKIRNIR_NAMESPACE::detail
                     std::string leaf(key);
                     auto&       map = cursor->AsObject();
                     if (v == "true")
-                        map[leaf] = makeVal(
-                            JsonValue::FromBool(true));
+                        map[leaf] = makeVal(JsonValue::FromBool(true));
                     else if (v == "false")
-                        map[leaf] = makeVal(
-                            JsonValue::FromBool(false));
+                        map[leaf] = makeVal(JsonValue::FromBool(false));
                     else
                     {
                         try
@@ -545,8 +525,7 @@ namespace SKIRNIR_NAMESPACE::detail
                             int64_t i   = std::stoll(v, &pos);
                             if (pos == v.size())
                             {
-                                map[leaf] = makeVal(
-                                    JsonValue::FromInt(i));
+                                map[leaf] = makeVal(JsonValue::FromInt(i));
                                 break;
                             }
                         }
@@ -560,16 +539,14 @@ namespace SKIRNIR_NAMESPACE::detail
                             double      d     = ::strtod(begin, &end);
                             if (end != begin && end == begin + v.size())
                             {
-                                map[leaf] = makeVal(
-                                    JsonValue::FromDouble(d));
+                                map[leaf] = makeVal(JsonValue::FromDouble(d));
                                 break;
                             }
                         }
                         catch (...)
                         {
                         }
-                        map[leaf] = makeVal(
-                            JsonValue::FromString(v));
+                        map[leaf] = makeVal(JsonValue::FromString(v));
                     }
                     break;
                 }
@@ -585,8 +562,7 @@ namespace SKIRNIR_NAMESPACE::detail
                 auto        it  = map.find(segment);
                 if (it == map.end())
                 {
-                    auto child = makeVal(
-                        JsonValue::FromObject());
+                    auto child   = makeVal(JsonValue::FromObject());
                     map[segment] = child;
                     cursor       = child;
                 }
@@ -594,8 +570,7 @@ namespace SKIRNIR_NAMESPACE::detail
                 {
                     if (!it->second->IsObject())
                     {
-                        auto child = makeVal(
-                            JsonValue::FromObject());
+                        auto child = makeVal(JsonValue::FromObject());
                         it->second = child;
                     }
                     cursor = it->second;

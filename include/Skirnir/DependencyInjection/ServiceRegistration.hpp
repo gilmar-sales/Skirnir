@@ -67,8 +67,7 @@ namespace SKIRNIR_NAMESPACE::service_registration
     {
         std::vector<ServiceId> ids;
         ComputeCtorServiceIdsImpl<TService>(
-            refl::first_ctor_params_tuple<TService> {},
-            ids);
+            refl::first_ctor_params_tuple<TService> {}, ids);
         return ids;
     }
 
@@ -77,8 +76,7 @@ namespace SKIRNIR_NAMESPACE::service_registration
                     std::string key = {});
 
     template <typename TContract, typename TService>
-        requires(
-            std::tuple_size_v<refl::first_ctor_params_tuple<TService>> > 0)
+        requires(std::tuple_size_v<refl::first_ctor_params_tuple<TService>> > 0)
     void AddServiceWithConstructorArgs(ServiceDefinitionMap& map,
                                        const LifeTime        lifeTime,
                                        std::string           key = {});
@@ -91,9 +89,8 @@ namespace SKIRNIR_NAMESPACE::service_registration
 
     template <typename TContract, typename TService>
     void AddServiceWithInstance(ServiceDefinitionMap& map,
-                                Arc<TService>         instance,
-                                const LifeTime        lifeTime,
-                                std::string           key = {});
+                                Arc<TService> instance, const LifeTime lifeTime,
+                                std::string key = {});
 
     template <typename TContract, typename TService>
     void AddService(ServiceDefinitionMap& map, const LifeTime lifeTime,
@@ -101,18 +98,16 @@ namespace SKIRNIR_NAMESPACE::service_registration
     {
         map.insert({ GetServiceId<TContract>(),
                      { .factory = [](ServiceProvider&) -> Arc<void> {
-                           return MakeArc<TService>();
-                       },
+                          return MakeArc<TService>();
+                      },
                        .lifetime = lifeTime,
                        .key      = std::move(key) } });
     }
 
     template <typename TContract, typename TService>
-        requires(
-            std::tuple_size_v<refl::first_ctor_params_tuple<TService>> > 0)
+        requires(std::tuple_size_v<refl::first_ctor_params_tuple<TService>> > 0)
     void AddServiceWithConstructorArgs(ServiceDefinitionMap& map,
-                                       const LifeTime        lifeTime,
-                                       std::string           key)
+                                       const LifeTime lifeTime, std::string key)
     {
         auto ctorDeps = ComputeCtorServiceIds<TService>();
 
@@ -127,8 +122,7 @@ namespace SKIRNIR_NAMESPACE::service_registration
     template <typename TContract, typename TService>
     void AddServiceWithFactory(ServiceDefinitionMap& map,
                                const LifeTime        lifeTime,
-                               const ServiceFactory& factory,
-                               std::string           key)
+                               const ServiceFactory& factory, std::string key)
     {
         map.insert({ GetServiceId<TContract>(),
                      { .factory  = factory,
@@ -138,16 +132,13 @@ namespace SKIRNIR_NAMESPACE::service_registration
 
     template <typename TContract, typename TService>
     void AddServiceWithInstance(ServiceDefinitionMap& map,
-                                Arc<TService>         instance,
-                                const LifeTime        lifeTime,
-                                std::string           key)
+                                Arc<TService> instance, const LifeTime lifeTime,
+                                std::string key)
     {
         map.insert(
             { GetServiceId<TContract>(),
-              { .factory = [instance = std::move(instance)](
-                               ServiceProvider&) -> Arc<void> {
-                    return instance;
-                },
+              { .factory = [instance = std::move(instance)](ServiceProvider&)
+                    -> Arc<void> { return instance; },
                 .lifetime = lifeTime,
                 .key      = std::move(key) } });
     }
@@ -202,8 +193,8 @@ namespace SKIRNIR_NAMESPACE::service_registration
                     AddServiceWithConstructorArgs<TService, TService>(
                         map, lifeTime, std::move(key));
                 else
-                    AddService<TService, TService>(map, lifeTime,
-                                                   std::move(key));
+                    AddService<TService, TService>(
+                        map, lifeTime, std::move(key));
             }
             return true;
         }

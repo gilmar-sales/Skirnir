@@ -36,7 +36,8 @@ namespace SKIRNIR_NAMESPACE
      *
      * Resolution is thread-safe. Singleton, keyed-singleton and scoped
      * instances are constructed exactly once per cache. Hits on unkeyed
-     * singleton and scoped instances take no lock. Registration (the @c Add* methods) and
+     * singleton and scoped instances take no lock. Registration (the @c Add*
+     * methods) and
      * @ref Remove must not run concurrently with resolution.
      */
     class SKR_API ServiceProvider : public enable_arc_from_this<ServiceProvider>
@@ -435,12 +436,13 @@ namespace SKIRNIR_NAMESPACE
             // Destructors may resolve services from this provider, so values
             // are destroyed only after the locks are released.
             std::vector<ServiceDefinition> removedDefinitions;
-            std::vector<Arc<void>>        doomed;
+            std::vector<Arc<void>>         doomed;
 
             {
                 std::unique_lock write(mServiceDefinitionMap->mutex);
                 mServiceDefinitionMap->firstDefinitions.Withdraw(id);
-                const auto [first, last] = mServiceDefinitionMap->equal_range(id);
+                const auto [first, last] =
+                    mServiceDefinitionMap->equal_range(id);
                 for (auto it = first; it != last; ++it)
                 {
                     removedDefinitions.push_back(std::move(it->second));

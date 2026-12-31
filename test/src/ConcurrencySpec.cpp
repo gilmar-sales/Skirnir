@@ -10,11 +10,11 @@
 
 namespace concurrency_test
 {
-    std::atomic<int> gLeafCtor {0};
-    std::atomic<int> gSlowCtor {0};
-    std::atomic<int> gScopedCtor {0};
-    std::atomic<int> gKeyedCtor {0};
-    std::atomic<int> gRepoCtor {0};
+    std::atomic<int> gLeafCtor { 0 };
+    std::atomic<int> gSlowCtor { 0 };
+    std::atomic<int> gScopedCtor { 0 };
+    std::atomic<int> gKeyedCtor { 0 };
+    std::atomic<int> gRepoCtor { 0 };
 
     // Sleeps widen the race window so concurrent misses really overlap.
     inline void Dwell()
@@ -92,7 +92,7 @@ namespace concurrency_test
     template <typename TBody>
     void RunConcurrently(TBody&& body)
     {
-        std::atomic<bool>        go {false};
+        std::atomic<bool>        go { false };
         std::vector<std::thread> threads;
         threads.reserve(kThreads);
         for (int t = 0; t < kThreads; ++t)
@@ -169,13 +169,14 @@ TEST(ConcurrencySpec, KeyedSingletonIsConstructedOnceUnderContention)
 {
     using namespace concurrency_test;
     gKeyedCtor = 0;
-    auto root = skr::ServiceCollection()
-                    .AddKeyedSingleton<IHandler, KeyedHandler>("a")
-                    .CreateServiceProvider();
+    auto root  = skr::ServiceCollection()
+                     .AddKeyedSingleton<IHandler, KeyedHandler>("a")
+                     .CreateServiceProvider();
 
     std::vector<std::optional<skr::Arc<IHandler>>> got(kThreads);
-    RunConcurrently(
-        [&](int t) { got[t] = root->TryGetKeyedService<IHandler>("a"); });
+    RunConcurrently([&](int t) {
+        got[t] = root->TryGetKeyedService<IHandler>("a");
+    });
 
     EXPECT_EQ(gKeyedCtor.load(), 1);
     for (int t = 0; t < kThreads; ++t)

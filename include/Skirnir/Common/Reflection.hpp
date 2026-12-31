@@ -105,8 +105,8 @@ namespace refl
         constexpr void for_each_member_impl(T& obj, Fn&& fn,
                                             std::index_sequence<Is...>)
         {
-            (fn(nonstatic_member_names_v<T>[Is],
-                [:nonstatic_members_v<T>[Is]:](obj)),
+            (fn(nonstatic_member_names_v<T>[Is], [:nonstatic_members_v<T>[Is]:](
+                                                     obj)),
              ...);
         }
     } // namespace detail

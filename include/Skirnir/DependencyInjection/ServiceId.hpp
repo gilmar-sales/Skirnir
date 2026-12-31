@@ -54,4 +54,4 @@ namespace SKIRNIR_NAMESPACE
             std::string("open:").append(refl::template_name_of<TClosed>()));
         return id;
     }
-}// namespace SKIRNIR_NAMESPACE
+} // namespace SKIRNIR_NAMESPACE

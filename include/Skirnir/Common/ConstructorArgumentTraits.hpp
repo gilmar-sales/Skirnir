@@ -39,8 +39,7 @@ namespace SKIRNIR_NAMESPACE
     };
 
     template <typename T>
-    inline constexpr bool is_optional_of_arc_v =
-        is_optional_of_arc<T>::value;
+    inline constexpr bool is_optional_of_arc_v = is_optional_of_arc<T>::value;
 
     namespace detail
     {

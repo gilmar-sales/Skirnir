@@ -12,7 +12,7 @@ namespace SKIRNIR_NAMESPACE
     namespace
     {
         std::optional<LifeTime> LifetimeForId(const ServiceDefinitionMap& map,
-                                              ServiceId                    id)
+                                              ServiceId                   id)
         {
             auto range = map.equal_range(id);
             if (range.first == range.second)
@@ -143,10 +143,8 @@ namespace SKIRNIR_NAMESPACE
         auto scopeCache = MakeArc<InstanceCache>();
         mScopeCacheRegistry->Track(scopeCache);
 
-        return MakeArc<ServiceScope>(mServiceDefinitionMap,
-                                     mSingletonsCache,
-                                     mScopeCacheRegistry,
-                                     scopeCache);
+        return MakeArc<ServiceScope>(mServiceDefinitionMap, mSingletonsCache,
+                                     mScopeCacheRegistry, scopeCache);
     };
 
     void ServiceProvider::ValidateOnBuild()
@@ -228,10 +226,8 @@ namespace SKIRNIR_NAMESPACE
                 if (depLt && *depLt == LifeTime::Scoped)
                 {
                     std::ostringstream oss;
-                    oss << "Captive dependency: Singleton service#"
-                        << id
-                        << " depends on Scoped service#"
-                        << depId
+                    oss << "Captive dependency: Singleton service#" << id
+                        << " depends on Scoped service#" << depId
                         << " — Scoped services must not be captured by a "
                            "Singleton.";
                     errors.push_back(oss.str());

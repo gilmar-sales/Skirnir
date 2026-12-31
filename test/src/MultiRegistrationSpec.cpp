@@ -34,7 +34,9 @@ class FooC : public IFoo
 class Consumer
 {
   public:
-    explicit Consumer(std::vector<skr::Arc<IFoo>> foos) : mFoos(std::move(foos)) {}
+    explicit Consumer(std::vector<skr::Arc<IFoo>> foos) : mFoos(std::move(foos))
+    {
+    }
 
     std::set<std::string> Names() const
     {

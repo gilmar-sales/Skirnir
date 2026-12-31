@@ -149,9 +149,9 @@ TEST(ArcSpec, ResetReleasesObject)
 TEST(ArcSpec, ArcCastPerformsStaticDowncast)
 {
     using namespace arc_test;
-    auto      derived = skr::MakeArc<DerivedA>();
+    auto           derived = skr::MakeArc<DerivedA>();
     skr::Arc<Base> base    = derived;
-    auto      a       = skr::ArcCast<DerivedA>(base);
+    auto           a       = skr::ArcCast<DerivedA>(base);
     static_assert(std::is_same_v<decltype(a), skr::Arc<DerivedA>>,
                   "ArcCast<TDest> should yield Arc<TDest>");
     EXPECT_EQ(a->Name(), "A");
@@ -175,9 +175,9 @@ TEST(ArcSpec, WeakArcExpiresWhenLastArcIsDestroyed)
 TEST(ArcSpec, WeakArcLockReturnsLiveArc)
 {
     using namespace arc_test;
-    auto            a      = skr::MakeArc<Widget>(7);
+    auto                 a      = skr::MakeArc<Widget>(7);
     skr::WeakArc<Widget> w      = a;
-    auto            locked = w.lock();
+    auto                 locked = w.lock();
     ASSERT_TRUE(locked);
     EXPECT_EQ(locked.get(), a.get());
     EXPECT_EQ(locked.use_count(), 2u);

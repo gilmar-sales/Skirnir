@@ -79,8 +79,8 @@ namespace SKIRNIR_NAMESPACE
 
             if (Page* page =
                     mPages[id / kPageSize].load(std::memory_order_acquire))
-                (*page)[id % kPageSize].store(nullptr,
-                                              std::memory_order_release);
+                (*page)[id % kPageSize].store(
+                    nullptr, std::memory_order_release);
         }
 
       private:

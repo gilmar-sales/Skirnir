@@ -38,11 +38,11 @@ namespace SKIRNIR_NAMESPACE
         JsonSink(const JsonSink&)            = delete;
         JsonSink& operator=(const JsonSink&) = delete;
 
-        std::FILE*       mFile = nullptr;   // owned when non-null
-        std::ostream*    mOs   = nullptr;   // borrowed when non-null
+        std::FILE*            mFile = nullptr; // owned when non-null
+        std::ostream*         mOs   = nullptr; // borrowed when non-null
         std::filesystem::path mPath;
-        FileSinkOptions  mOptions;
-        std::size_t      mCurrentSize = 0;
-        std::mutex       mMutex;
+        FileSinkOptions       mOptions;
+        std::size_t           mCurrentSize = 0;
+        std::mutex            mMutex;
     };
 } // namespace SKIRNIR_NAMESPACE

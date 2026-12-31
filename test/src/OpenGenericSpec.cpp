@@ -41,11 +41,12 @@ namespace
     template <typename T>
     struct Handler
     {
-        Handler(skr::Arc<Service<T>> service, skr::Arc<skr::Logger<Handler<T>>> log) :
+        Handler(skr::Arc<Service<T>>              service,
+                skr::Arc<skr::Logger<Handler<T>>> log) :
             service(std::move(service)), log(std::move(log))
         {
         }
-        skr::Arc<Service<T>>                service;
+        skr::Arc<Service<T>>              service;
         skr::Arc<skr::Logger<Handler<T>>> log;
     };
 
@@ -81,7 +82,7 @@ TEST(OpenGenericSpec, SupportsMultipleTypeParameters)
     auto a = sp->GetService<Cache<int, Entity>>();
     EXPECT_EQ(a, (sp->GetService<Cache<int, Entity>>()));
     auto b = sp->GetService<Cache<int, Other>>();
-    EXPECT_NE((void*)a.get(), (void*)b.get());
+    EXPECT_NE((void*) a.get(), (void*) b.get());
 }
 
 TEST(OpenGenericSpec, SingletonLifetimeIsPerClosedType)
@@ -92,8 +93,8 @@ TEST(OpenGenericSpec, SingletonLifetimeIsPerClosedType)
 
     EXPECT_EQ(sp->GetService<Repository<Entity>>(),
               sp->GetService<Repository<Entity>>());
-    EXPECT_NE((void*)sp->GetService<Repository<Entity>>().get(),
-              (void*)sp->GetService<Repository<Other>>().get());
+    EXPECT_NE((void*) sp->GetService<Repository<Entity>>().get(),
+              (void*) sp->GetService<Repository<Other>>().get());
 }
 
 TEST(OpenGenericSpec, InjectsConstructorDependencies)

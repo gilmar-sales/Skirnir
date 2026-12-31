@@ -1,8 +1,8 @@
+#include "Skirnir/Logging/Logger.hpp"
 #include "Skirnir/Common/Arc.hpp"
 #include "Skirnir/Configuration.hpp"
 #include "Skirnir/Logging/LogScope.hpp"
 #include "Skirnir/Logging/LogSinks.hpp"
-#include "Skirnir/Logging/Logger.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -46,7 +46,8 @@ namespace SKIRNIR_NAMESPACE
 
         throw std::invalid_argument(
             std::string("Skirnir: unknown log level '") + std::string(level) +
-            "'. Valid values: Debug, Trace, Information, Warning, Error, Fatal, None");
+            "'. Valid values: Debug, Trace, Information, Warning, Error, "
+            "Fatal, None");
     }
 
     void LoggerOptions::ConfigureFrom(Arc<ConfigurationOptions> config,
@@ -81,9 +82,8 @@ namespace SKIRNIR_NAMESPACE
             }
             if (config->HasKey(asyncCapacityKey))
             {
-                const auto v = config->GetInt(asyncCapacityKey,
-                                              static_cast<int64_t>(
-                                                  asyncQueueCapacity));
+                const auto v = config->GetInt(
+                    asyncCapacityKey, static_cast<int64_t>(asyncQueueCapacity));
                 if (v > 0)
                 {
                     asyncQueueCapacity = static_cast<std::size_t>(v);
@@ -105,18 +105,17 @@ namespace SKIRNIR_NAMESPACE
         // then publish them under an exclusive lock in one shot. This keeps
         // the writer out of any hot read path on GetLogLevelFor<T>.
         std::vector<std::pair<std::string, LogLevel>> additions;
-        config->ForEachMember(
-            sectionPath,
-            [&](std::string_view key, simdjson::dom::element value) {
-                if (key == defaultKey)
-                    return;
-                if (!value.is_string())
-                    return;
-                std::string_view sv;
-                if (value.get_string().get(sv) != simdjson::SUCCESS)
-                    return;
-                additions.emplace_back(std::string(key), ParseLogLevel(sv));
-            });
+        config->ForEachMember(sectionPath, [&](std::string_view       key,
+                                               simdjson::dom::element value) {
+            if (key == defaultKey)
+                return;
+            if (!value.is_string())
+                return;
+            std::string_view sv;
+            if (value.get_string().get(sv) != simdjson::SUCCESS)
+                return;
+            additions.emplace_back(std::string(key), ParseLogLevel(sv));
+        });
 
         if (!additions.empty())
         {
@@ -204,7 +203,7 @@ namespace SKIRNIR_NAMESPACE
         std::shared_ptr<const std::vector<Arc<ILogSink>>> previousSnapshot;
         {
             std::lock_guard<std::mutex> lock(mSinksMutex);
-            removed          = std::move(mSinks);
+            removed = std::move(mSinks);
             mSinks.clear();
             previousSnapshot = mSinkSnapshot;
             PublishSinks();
@@ -226,7 +225,7 @@ namespace SKIRNIR_NAMESPACE
     std::vector<std::string> LoggerOptions::CurrentScopes() const
     {
         const auto& stack = ScopeStack();
-        return {stack.begin(), stack.end()};
+        return { stack.begin(), stack.end() };
     }
 
     Arc<LogScope> LoggerOptions::BeginScope(std::string name)
