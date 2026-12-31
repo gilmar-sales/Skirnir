@@ -46,9 +46,9 @@ Resolution is safe to call from multiple threads at the same time:
   even when several threads request them for the first time.
 - **Scoped** instances are constructed once per scope. Threads that share a
   scope see the same instance.
-- Hits on already-constructed singleton and scoped services take no lock.
+- Hits on already-constructed singleton and scoped services, keyed or not,
+  take no lock.
   Threads resolving the same singleton still contend on its reference count.
-- Keyed services take a shared lock on each resolution.
 - A circular dependency throws `std::runtime_error`, whether it goes through a
   constructor parameter, `std::vector`, `std::optional`, `Keyed` or a custom
   factory. A factory must not resolve its own registration again on the same

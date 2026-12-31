@@ -12,9 +12,10 @@ namespace
 
     skr::ServiceProvider& RootProvider()
     {
-        static const auto provider = skr::ServiceCollection()
-                                         .AddScoped<ScopedService>()
-                                         .CreateServiceProvider();
+        static const auto provider =
+            skr::ServiceCollection()
+                .AddScoped<ScopedService>()
+                .CreateServiceProvider();
 
         return *provider;
     }

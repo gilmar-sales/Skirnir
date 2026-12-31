@@ -2,6 +2,7 @@
 
 #include "Skirnir/Export.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <map>
 #include <optional>
@@ -133,16 +134,13 @@ namespace SKIRNIR_NAMESPACE
         {
             EnsureClosedSynced<TService>();
 
-            // Definition pointers are collected under the lock and resolved
-            // after it is released, because factories take the lock again.
             for (const ServiceDefinition* def :
-                 AllDefinitions(GetServiceId<TService>()))
+                 mServiceDefinitionMap->DefinitionsOf(GetServiceId<TService>()))
             {
                 if (def->key == key)
                 {
-                    if (auto service = TryInstantiate(
-                            *def, ResolutionRequestFor<TService>()))
-                        return ArcCast<TService>(std::move(service));
+                    if (auto service = ResolveDefinition<TService>(*def))
+                        return service;
                 }
             }
             return std::nullopt;
@@ -161,13 +159,15 @@ namespace SKIRNIR_NAMESPACE
             std::vector<Arc<TService>> results;
             EnsureClosedSynced<TService>();
 
-            std::set<Arc<void>> seen;
-            for (const ServiceDefinition* def :
-                 AllDefinitions(GetServiceId<TService>()))
+            const auto& definitions =
+                mServiceDefinitionMap->DefinitionsOf(GetServiceId<TService>());
+            results.reserve(definitions.size());
+
+            for (const ServiceDefinition* def : definitions)
             {
-                auto service = ArcCast<TService>(
-                    TryInstantiate(*def, ResolutionRequestFor<TService>()));
-                if (service && seen.insert(service).second)
+                auto service = ResolveDefinition<TService>(*def);
+                if (service &&
+                    std::ranges::find(results, service) == results.end())
                 {
                     results.push_back(std::move(service));
                 }
@@ -443,6 +443,7 @@ namespace SKIRNIR_NAMESPACE
             {
                 std::unique_lock write(mServiceDefinitionMap->mutex);
                 mServiceDefinitionMap->firstDefinitions.Withdraw(id);
+                mServiceDefinitionMap->ForgetDefinitionList(id);
                 const auto [first, last] =
                     mServiceDefinitionMap->equal_range(id);
                 for (auto it = first; it != last; ++it)
@@ -532,24 +533,38 @@ namespace SKIRNIR_NAMESPACE
 
         // Returns only non-null instances, so every miss, including a factory
         // that returned null, is reported by the full resolution.
+        const Arc<void>* PublishedInstanceOf(
+            const ServiceDefinition& definition) const noexcept
+        {
+            const InstanceCache* cache = nullptr;
+            if (definition.lifetime == LifeTime::Singleton)
+                cache = mSingletonsCache.get();
+            else if (definition.lifetime == LifeTime::Scoped && mIsScoped)
+                cache = mScopeCache.get();
+            if (!cache)
+                return nullptr;
+
+            const Arc<void>* instance =
+                cache->Published(definition.instanceSlot);
+            return instance && *instance ? instance : nullptr;
+        }
+
         [[gnu::noinline]] const Arc<void>* FindPublished(
             ServiceId id) const noexcept
         {
             const ServiceDefinition* definition =
                 mServiceDefinitionMap->firstDefinitions.Load(id);
-            if (!definition || !definition->key.empty())
-                return nullptr;
+            return definition ? PublishedInstanceOf(*definition) : nullptr;
+        }
 
-            const InstanceCache* cache = nullptr;
-            if (definition->lifetime == LifeTime::Singleton)
-                cache = mSingletonsCache.get();
-            else if (definition->lifetime == LifeTime::Scoped && mIsScoped)
-                cache = mScopeCache.get();
-            if (!cache)
-                return nullptr;
+        template <typename TService>
+        Arc<TService> ResolveDefinition(const ServiceDefinition& definition)
+        {
+            if (const Arc<void>* instance = PublishedInstanceOf(definition))
+                return ArcCast<TService>(*instance);
 
-            const Arc<void>* instance = cache->Published(id);
-            return instance && *instance ? instance : nullptr;
+            return ArcCast<TService>(
+                TryInstantiate(definition, ResolutionRequestFor<TService>()));
         }
 
         /// Throws if the service is missing or resolves to null.
@@ -619,19 +634,6 @@ namespace SKIRNIR_NAMESPACE
             mServiceDefinitionMap->firstDefinitions.Publish(
                 id, &range.first->second);
             return &range.first->second;
-        }
-
-        /// Every definition registered for @p id, as stable pointers. The
-        /// lock is released on return, so the caller may resolve them while
-        /// factories take the lock again.
-        std::vector<const ServiceDefinition*> AllDefinitions(ServiceId id) const
-        {
-            std::shared_lock read(mServiceDefinitionMap->mutex);
-            std::vector<const ServiceDefinition*> defs;
-            auto range = mServiceDefinitionMap->equal_range(id);
-            for (auto it = range.first; it != range.second; ++it)
-                defs.push_back(&it->second);
-            return defs;
         }
 
         bool mIsScoped;

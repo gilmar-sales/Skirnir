@@ -77,8 +77,7 @@ TEST(ScopeRegistrySpec, ScopesAreCreatedAndDestroyedConcurrently)
             for (int iteration = 0; iteration < kIterations; ++iteration)
             {
                 auto scope = sp->CreateServiceScope();
-                EXPECT_TRUE(
-                    scope->GetServiceProvider()->GetService<Session>());
+                EXPECT_TRUE(scope->GetServiceProvider()->GetService<Session>());
                 if (iteration % 7 == 0)
                     held.push_back(std::move(scope));
             }

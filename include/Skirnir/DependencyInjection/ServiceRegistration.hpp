@@ -96,12 +96,12 @@ namespace SKIRNIR_NAMESPACE::service_registration
     void AddService(ServiceDefinitionMap& map, const LifeTime lifeTime,
                     std::string key)
     {
-        map.insert({ GetServiceId<TContract>(),
+        map.Register(GetServiceId<TContract>(),
                      { .factory = [](ServiceProvider&) -> Arc<void> {
                           return MakeArc<TService>();
                       },
                        .lifetime = lifeTime,
-                       .key      = std::move(key) } });
+                       .key      = std::move(key) });
     }
 
     template <typename TContract, typename TService>
@@ -111,12 +111,12 @@ namespace SKIRNIR_NAMESPACE::service_registration
     {
         auto ctorDeps = ComputeCtorServiceIds<TService>();
 
-        map.insert({ GetServiceId<TContract>(),
+        map.Register(GetServiceId<TContract>(),
                      { .factory = CreateServiceFactory<TService>(
                            refl::first_ctor_params_tuple<TService> {}),
                        .lifetime = lifeTime,
                        .key      = std::move(key),
-                       .ctorDeps = std::move(ctorDeps) } });
+                       .ctorDeps = std::move(ctorDeps) });
     }
 
     template <typename TContract, typename TService>
@@ -124,10 +124,9 @@ namespace SKIRNIR_NAMESPACE::service_registration
                                const LifeTime        lifeTime,
                                const ServiceFactory& factory, std::string key)
     {
-        map.insert({ GetServiceId<TContract>(),
-                     { .factory  = factory,
-                       .lifetime = lifeTime,
-                       .key      = std::move(key) } });
+        map.Register(GetServiceId<TContract>(), { .factory  = factory,
+                                                  .lifetime = lifeTime,
+                                                  .key      = std::move(key) });
     }
 
     template <typename TContract, typename TService>
@@ -135,12 +134,12 @@ namespace SKIRNIR_NAMESPACE::service_registration
                                 Arc<TService> instance, const LifeTime lifeTime,
                                 std::string key)
     {
-        map.insert(
-            { GetServiceId<TContract>(),
-              { .factory = [instance = std::move(instance)](ServiceProvider&)
-                    -> Arc<void> { return instance; },
-                .lifetime = lifeTime,
-                .key      = std::move(key) } });
+        map.Register(
+            GetServiceId<TContract>(),
+            { .factory = [instance = std::move(instance)](ServiceProvider&)
+                  -> Arc<void> { return instance; },
+              .lifetime = lifeTime,
+              .key      = std::move(key) });
     }
 
     // ----- Open generics ------------------------------------------------
@@ -155,10 +154,9 @@ namespace SKIRNIR_NAMESPACE::service_registration
     void AddOpenGeneric(ServiceDefinitionMap& map, const LifeTime lifeTime,
                         std::string key = {})
     {
-        map.insert({ GetOpenGenericId<TOpen>(),
-                     { .lifetime    = lifeTime,
-                       .key         = std::move(key),
-                       .openGeneric = true } });
+        map.Register(GetOpenGenericId<TOpen>(), { .lifetime    = lifeTime,
+                                                  .key         = std::move(key),
+                                                  .openGeneric = true });
     }
 
     /// Types an open generic registration can be closed into.

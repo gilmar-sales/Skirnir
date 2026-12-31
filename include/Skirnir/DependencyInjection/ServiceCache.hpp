@@ -7,8 +7,6 @@
 #include <mutex>
 #include <optional>
 #include <shared_mutex>
-#include <string>
-#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -105,15 +103,13 @@ namespace SKIRNIR_NAMESPACE
         std::array<Shard, kShardCount> mShards;
     };
 
-    using KeyedServiceId = std::pair<ServiceId, std::string>;
-
     /**
      * @brief The instances constructed by one provider: the singletons, or the
      *        scoped services of one scope.
      *
      * @c mutex guards the map structures. It is held only around container
-     * access, never while a factory runs. Unkeyed instances are also
-     * published for lock-free reads through @c Published.
+     * access, never while a factory runs. Instances are also published for
+     * lock-free reads through @c Published.
      *
      * @c creation serializes factory execution, so each instance is
      * constructed exactly once. It is recursive because a factory resolves its
@@ -142,33 +138,34 @@ namespace SKIRNIR_NAMESPACE
             cache->mRegistry = registry;
         }
 
-        std::optional<Arc<void>> Find(ServiceId id) const
+        /// The instance in @p slot if already constructed, without locking.
+        /// The pointer is valid until @c Extract of the owning service.
+        const Arc<void>* Published(ServiceId slot) const noexcept
         {
-            return FindIn(mServices, id);
-        }
-
-        std::optional<Arc<void>> Find(const KeyedServiceId& id) const
-        {
-            return FindIn(mKeyedServices, id);
-        }
-
-        /// The unkeyed instance of @p id if already constructed, without
-        /// locking. The pointer is valid until @c Extract of the same id.
-        const Arc<void>* Published(ServiceId id) const noexcept
-        {
-            return mPublished.Load(id);
+            return mPublished.Load(slot);
         }
 
         template <typename TCreate>
-        Arc<void> GetOrCreate(ServiceId id, TCreate&& create)
+        Arc<void> GetOrCreate(ServiceId id, ServiceId slot, TCreate&& create)
         {
-            return GetOrCreateIn(mServices, id, create);
-        }
+            const InstanceKey key { id, slot };
+            if (auto hit = Find(key))
+                return std::move(*hit);
 
-        template <typename TCreate>
-        Arc<void> GetOrCreate(const KeyedServiceId& id, TCreate&& create)
-        {
-            return GetOrCreateIn(mKeyedServices, id, create);
+            std::lock_guard creation(mCreation);
+
+            if (auto hit = Find(key))
+                return std::move(*hit);
+
+            // Runs without mMutex held, so the factory can resolve other
+            // entries of this cache.
+            Arc<void> created = create();
+
+            std::unique_lock write(mMutex);
+            const auto       entry =
+                mInstances.try_emplace(key, std::move(created)).first;
+            mPublished.Publish(slot, &entry->second);
+            return entry->second;
         }
 
         /// Moves every instance of @p id into @p out, so that the caller can
@@ -177,60 +174,34 @@ namespace SKIRNIR_NAMESPACE
         {
             std::unique_lock write(mMutex);
 
-            mPublished.Withdraw(id);
-
-            if (auto node = mServices.extract(id))
-                out.push_back(std::move(node.mapped()));
-
-            std::erase_if(mKeyedServices, [&](auto& entry) {
-                if (entry.first.first != id)
-                    return false;
-                out.push_back(std::move(entry.second));
-                return true;
-            });
+            auto it = mInstances.lower_bound({ id, 0 });
+            while (it != mInstances.end() && it->first.first == id)
+            {
+                mPublished.Withdraw(it->first.second);
+                out.push_back(std::move(it->second));
+                it = mInstances.erase(it);
+            }
         }
 
         std::recursive_mutex& CreationMutex() { return mCreation; }
 
       private:
-        template <typename TMap, typename TKey>
-        std::optional<Arc<void>> FindIn(const TMap& map, const TKey& key) const
+        using InstanceKey = std::pair<ServiceId, ServiceId>;
+
+        std::optional<Arc<void>> Find(const InstanceKey& key) const
         {
             std::shared_lock read(mMutex);
-            if (auto it = map.find(key); it != map.end())
+            if (auto it = mInstances.find(key); it != mInstances.end())
                 return it->second;
             return std::nullopt;
         }
 
-        template <typename TMap, typename TKey, typename TCreate>
-        Arc<void> GetOrCreateIn(TMap& map, const TKey& key, TCreate&& create)
-        {
-            if (auto hit = FindIn(map, key))
-                return std::move(*hit);
-
-            std::lock_guard creation(mCreation);
-
-            if (auto hit = FindIn(map, key))
-                return std::move(*hit);
-
-            // Runs without mMutex held, so the factory can resolve other
-            // entries of this cache.
-            Arc<void> created = create();
-
-            std::unique_lock write(mMutex);
-            const auto entry = map.try_emplace(key, std::move(created)).first;
-            if constexpr (std::is_same_v<TKey, ServiceId>)
-                mPublished.Publish(key, &entry->second);
-            return entry->second;
-        }
-
-        mutable RwSpinLock                  mMutex;
-        std::recursive_mutex                mCreation;
-        std::map<ServiceId, Arc<void>>      mServices;
-        std::map<KeyedServiceId, Arc<void>> mKeyedServices;
-        PublishedTable<Arc<void>>           mPublished;
-        Arc<ScopeCacheRegistry>             mRegistry;
-        ScopeCacheRegistry::Slot            mSlot;
+        mutable RwSpinLock               mMutex;
+        std::recursive_mutex             mCreation;
+        std::map<InstanceKey, Arc<void>> mInstances;
+        PublishedTable<Arc<void>>        mPublished;
+        Arc<ScopeCacheRegistry>          mRegistry;
+        ScopeCacheRegistry::Slot         mSlot;
     };
 
     inline void ScopeCacheRegistry::EraseService(ServiceId               id,

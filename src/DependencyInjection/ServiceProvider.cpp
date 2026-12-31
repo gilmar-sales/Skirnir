@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <iomanip>
 #include <map>
+#include <set>
 #include <sstream>
 #include <stdexcept>
 
@@ -112,14 +113,7 @@ namespace SKIRNIR_NAMESPACE
             return Construct(definition, request, cache);
         };
 
-        // Distinct keys of one contract are distinct instances.
-        if (!definition.key.empty())
-        {
-            return cache.GetOrCreate(
-                KeyedServiceId { request.id, definition.key }, create);
-        }
-
-        return cache.GetOrCreate(request.id, create);
+        return cache.GetOrCreate(request.id, definition.instanceSlot, create);
     }
 
     Arc<void> ServiceProvider::Construct(const ServiceDefinition& definition,
