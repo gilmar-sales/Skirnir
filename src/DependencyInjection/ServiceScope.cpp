@@ -6,17 +6,15 @@ namespace SKIRNIR_NAMESPACE
 {
 
     ServiceScope::ServiceScope(
-        const Arc<ServiceDefinitionMap>& serviceDefinitionMap,
-        const Arc<InstanceCache>&        singletonsCache,
-        const Arc<ScopeCacheRegistry>&   scopeCacheRegistry,
-        const Arc<InstanceCache>&        scopeCache) :
-        mServiceDefinitionMap(serviceDefinitionMap),
-        mSingletonsCache(singletonsCache), mScopeCache(scopeCache),
-        mScopeCacheRegistry(scopeCacheRegistry)
+        const Arc<ServiceDefinitionMap>&    serviceDefinitionMap,
+        const Arc<InstanceCache>&           singletonsCache,
+        const Arc<ScopeCacheRegistry>&      scopeCacheRegistry,
+        const Arc<InstanceCache>&           scopeCache,
+        const Arc<Logger<ServiceProvider>>& logger) :
+        mServiceProvider(MakeArc<ServiceProvider>(
+            serviceDefinitionMap, singletonsCache, scopeCache,
+            scopeCacheRegistry, true, logger))
     {
-        mServiceProvider =
-            MakeArc<ServiceProvider>(mServiceDefinitionMap, mSingletonsCache,
-                                     mScopeCache, mScopeCacheRegistry, true);
     }
 
 } // namespace SKIRNIR_NAMESPACE

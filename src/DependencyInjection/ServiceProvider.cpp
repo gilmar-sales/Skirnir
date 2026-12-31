@@ -141,10 +141,10 @@ namespace SKIRNIR_NAMESPACE
     Arc<ServiceScope> ServiceProvider::CreateServiceScope() const
     {
         auto scopeCache = MakeArc<InstanceCache>();
-        mScopeCacheRegistry->Track(scopeCache);
+        InstanceCache::Track(scopeCache, mScopeCacheRegistry);
 
         return MakeArc<ServiceScope>(mServiceDefinitionMap, mSingletonsCache,
-                                     mScopeCacheRegistry, scopeCache);
+                                     mScopeCacheRegistry, scopeCache, mLogger);
     };
 
     void ServiceProvider::ValidateOnBuild()

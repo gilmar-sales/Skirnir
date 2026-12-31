@@ -1,5 +1,8 @@
 #pragma once
 
+#include <array>
+#include <atomic>
+#include <cstddef>
 #include <map>
 #include <mutex>
 #include <optional>
@@ -28,6 +31,80 @@ namespace SKIRNIR_NAMESPACE
         mutable RwSpinLock mutex;
     };
 
+    class InstanceCache;
+
+    /**
+     * @brief Tracks live scoped-instance caches so @c Remove can evict entries
+     *        from scopes that outlive a late-unregistered service.
+     *
+     * A cache occupies one slot from @c Occupy until it releases it on
+     * destruction, and released slots are reused, so both cost the same
+     * however many scopes are alive. The slots are split into shards so that
+     * threads creating scopes rarely share a lock.
+     */
+    class ScopeCacheRegistry
+    {
+      public:
+        struct Slot
+        {
+            std::size_t shard = 0;
+            std::size_t index = 0;
+        };
+
+        Slot Occupy(const WeakArc<InstanceCache>& cache)
+        {
+            const std::size_t shardIndex = ShardOfThisThread();
+            Shard&            shard      = mShards[shardIndex];
+
+            std::lock_guard lock(shard.mutex);
+
+            if (!shard.released.empty())
+            {
+                const std::size_t index = shard.released.back();
+                shard.released.pop_back();
+                shard.slots[index] = cache;
+                return { shardIndex, index };
+            }
+
+            shard.slots.push_back(cache);
+            // Release runs in a destructor, so it must never allocate.
+            shard.released.reserve(shard.slots.capacity());
+            return { shardIndex, shard.slots.size() - 1 };
+        }
+
+        void Release(Slot slot) noexcept
+        {
+            Shard& shard = mShards[slot.shard];
+
+            std::lock_guard lock(shard.mutex);
+            shard.slots[slot.index].reset();
+            shard.released.push_back(slot.index);
+        }
+
+        void EraseService(ServiceId id, std::vector<Arc<void>>& doomed);
+
+      private:
+        static constexpr std::size_t kShardCount = 16;
+
+        struct alignas(64) Shard
+        {
+            std::mutex                          mutex;
+            std::vector<WeakArc<InstanceCache>> slots;
+            std::vector<std::size_t>            released;
+        };
+
+        static std::size_t ShardOfThisThread() noexcept
+        {
+            static std::atomic<std::size_t> nextThread { 0 };
+            thread_local const std::size_t  shard =
+                nextThread.fetch_add(1, std::memory_order_relaxed) %
+                kShardCount;
+            return shard;
+        }
+
+        std::array<Shard, kShardCount> mShards;
+    };
+
     using KeyedServiceId = std::pair<ServiceId, std::string>;
 
     /**
@@ -49,6 +126,22 @@ namespace SKIRNIR_NAMESPACE
     class InstanceCache
     {
       public:
+        InstanceCache() = default;
+
+        ~InstanceCache()
+        {
+            if (mRegistry)
+                mRegistry->Release(mSlot);
+        }
+
+        /// Makes @c Remove reach @p cache for as long as it is alive.
+        static void Track(const Arc<InstanceCache>&      cache,
+                          const Arc<ScopeCacheRegistry>& registry)
+        {
+            cache->mSlot     = registry->Occupy(cache);
+            cache->mRegistry = registry;
+        }
+
         std::optional<Arc<void>> Find(ServiceId id) const
         {
             return FindIn(mServices, id);
@@ -136,46 +229,28 @@ namespace SKIRNIR_NAMESPACE
         std::map<ServiceId, Arc<void>>      mServices;
         std::map<KeyedServiceId, Arc<void>> mKeyedServices;
         PublishedTable<Arc<void>>           mPublished;
+        Arc<ScopeCacheRegistry>             mRegistry;
+        ScopeCacheRegistry::Slot            mSlot;
     };
 
-    /**
-     * @brief Tracks live scoped-instance caches so @c Remove can evict
-     *        entries from scopes that outlive a late-unregistered service.
-     */
-    struct ScopeCacheRegistry
+    inline void ScopeCacheRegistry::EraseService(ServiceId               id,
+                                                 std::vector<Arc<void>>& doomed)
     {
-        void Track(const Arc<InstanceCache>& cache)
-        {
-            std::lock_guard lock(mutex);
-            std::erase_if(caches, [](const WeakArc<InstanceCache>& weak) {
-                return weak.expired();
-            });
-            caches.push_back(cache);
-        }
+        // Outlives the shard locks: dropping the last reference to a cache
+        // takes one of them again.
+        std::vector<Arc<InstanceCache>> live;
 
-        void EraseService(ServiceId id, std::vector<Arc<void>>& doomed)
+        for (Shard& shard : mShards)
         {
-            std::vector<Arc<InstanceCache>> live;
+            std::lock_guard lock(shard.mutex);
+            for (const auto& slot : shard.slots)
             {
-                std::lock_guard lock(mutex);
-                std::erase_if(
-                    caches, [&live](const WeakArc<InstanceCache>& weak) {
-                        if (auto cache = weak.lock())
-                        {
-                            live.push_back(std::move(cache));
-                            return false;
-                        }
-                        return true;
-                    });
-            }
-
-            for (auto& cache : live)
-            {
-                cache->Extract(id, doomed);
+                if (auto cache = slot.lock())
+                    live.push_back(std::move(cache));
             }
         }
 
-        std::mutex                          mutex;
-        std::vector<WeakArc<InstanceCache>> caches;
-    };
+        for (auto& cache : live)
+            cache->Extract(id, doomed);
+    }
 } // namespace SKIRNIR_NAMESPACE

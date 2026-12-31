@@ -51,6 +51,7 @@ namespace SKIRNIR_NAMESPACE
          * @param scopeCache           Cache for scoped instances
          * @param scopeCacheRegistry   Registry of live scoped caches
          * @param isScoped             Whether this provider is for a scope
+         * @param logger               Logger to share; resolved when null
          */
         explicit ServiceProvider(
             const Arc<ServiceDefinitionMap>& serviceDefinitionMap,
@@ -59,12 +60,13 @@ namespace SKIRNIR_NAMESPACE
             const Arc<InstanceCache>& scopeCache = MakeArc<InstanceCache>(),
             const Arc<ScopeCacheRegistry>& scopeCacheRegistry =
                 MakeArc<ScopeCacheRegistry>(),
-            const bool isScoped = false) :
+            const bool                          isScoped = false,
+            const Arc<Logger<ServiceProvider>>& logger   = nullptr) :
             mIsScoped(isScoped), mServiceDefinitionMap(serviceDefinitionMap),
             mSingletonsCache(singletonsCache), mScopeCache(scopeCache),
             mScopeCacheRegistry(scopeCacheRegistry)
         {
-            mLogger = GetService<Logger<ServiceProvider>>();
+            mLogger = logger ? logger : GetService<Logger<ServiceProvider>>();
         };
 
         /**
